@@ -1,11 +1,19 @@
 ﻿# ReadBible2026 변경 이력
 
-버전 체계: `ver.major.minor.yyyy.mmdd`
+버전 체계: `ver.major.minor.yymmdd.HH24mi`
 - major: 사용자 요청 시만 변경
 - minor: 기능 추가/개선 배포마다 +1 (오류 수정은 유지)
-- yyyy.mmdd: 배포 당일 날짜
+- yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.4.261130.0930
+- feat: 시즌 선택 화면(`season.html`) 추가 및 `ministry` 기본값 `'0'` 제거
+  - `season.html`에서 `COMM_CODE`(`code_group = 'ministry'`) 목록을 `code_cd` 오름차순으로 조회해 시즌명(`code_nm`) 및 설명(`description`) 표시
+  - `home.html` 헤더 좌측에 `📅 시즌` 이동 버튼 추가
+  - 전 페이지(`home.html`, `index.html`, `record.html`, `edit.html`, `group-edit.html`, `bible.html`)에서 `ministry` 미지정 시 하드코딩된 `'0'` 기본값 제거
+  - `group` 링크에 `ministry`가 누락된 경우 `groups` 테이블에서 `ministry_cd`를 자동 조회해 보정하며, 그룹이 없거나 유효한 시즌 정보가 없으면 `season.html`로 이동
+- chore: 버전 표기 체계를 `ver.major.minor.yymmdd.HH24mi`로 변경
+
 ## ver.4.3.2026.1119
 - feat: 그룹 삭제 시 암호 확인 모달 추가
   - `group-edit.html`에서 그룹 삭제 시 신규 그룹 생성과 동일한 암호 입력 확인(힌트: `196FA`) 적용

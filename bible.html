@@ -190,20 +190,43 @@
     const chapterNo  = Number(p.get('chapter_no'))
     const sortOrder  = Number(p.get('sort_order'))
 
-    const groupCode    = p.get('group')
-    const ministryCode = p.get('ministry') || '0'
-    const groupParam = groupCode ? `&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}` : ''
-    const fontSizeKey = `readbible_font_size:${groupCode}:${ministryCode}:${nickname}`
+    const groupCode    = (p.get('group') || '').trim()
+    const ministryCode = (p.get('ministry') || '').trim()
+    const groupParam   = groupCode && ministryCode ? `&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}` : ''
+    const fontSizeKey  = `readbible_font_size:${groupCode}:${ministryCode}:${nickname}`
 
-    if (!nickname || !book || !chapterNo || !groupCode) location.href = `index.html?group=${encodeURIComponent(groupCode || '')}&ministry=${encodeURIComponent(ministryCode)}`
+    async function resolveMinistryAndRedirect(targetGroupCode, searchParams) {
+      if (!targetGroupCode) {
+        location.replace('season.html')
+        return
+      }
+      const { data: grp } = await sb.from('groups').select('ministry_cd')
+        .eq('group_code', targetGroupCode).maybeSingle()
+      const resolved = grp?.ministry_cd != null ? String(grp.ministry_cd).trim() : ''
+      if (!resolved) {
+        location.replace('season.html')
+        return
+      }
+      const { data: ministry } = await sb.from('COMM_CODE').select('code_cd')
+        .eq('code_group', 'ministry').eq('code_cd', resolved).maybeSingle()
+      if (!ministry) {
+        location.replace('season.html')
+        return
+      }
+      searchParams.set('ministry', resolved)
+      location.replace(`${location.pathname}?${searchParams.toString()}`)
+    }
 
     // 그룹/미니스트리 존재 여부 검증
     async function validateGroup() {
       const { data: grp } = await sb.from('groups').select('group_code')
         .eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle()
-      if (!grp) location.href = `record.html?nickname=${encodeURIComponent(nickname)}&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
+      if (!grp) {
+        location.replace(`record.html?nickname=${encodeURIComponent(nickname)}&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
+        return false
+      }
+      return true
     }
-    validateGroup()
 
     let userId           = null
     let planSetCd        = '1'
@@ -696,7 +719,25 @@
       await Promise.all([loadChapter(), loadAdjacentPlans()])
     }
 
-    init()
+    async function bootstrap() {
+      if (!ministryCode) {
+        await resolveMinistryAndRedirect(groupCode, p)
+        return
+      }
+      if (!groupCode) {
+        location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
+        return
+      }
+      if (!nickname || !book || !chapterNo) {
+        location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
+        return
+      }
+      const valid = await validateGroup()
+      if (!valid) return
+      await init()
+    }
+
+    bootstrap()
   </script>
 </body>
 </html>

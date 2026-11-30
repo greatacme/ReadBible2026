@@ -19,7 +19,9 @@
   <header class="bg-blue-900 text-white py-6 shadow-lg">
     <h1 id="siteTitle" class="text-2xl font-bold tracking-wide text-center">✝ 연세대학교회 성경통독</h1>
     <div class="flex items-center mt-1 px-4">
-      <div class="flex-1"></div>
+      <div class="flex-1 flex items-center">
+        <a href="season.html" class="text-blue-400 hover:text-white text-sm whitespace-nowrap">📅 시즌</a>
+      </div>
       <p class="text-blue-300 text-base">그룹을 선택하세요</p>
       <div class="flex-1 flex justify-end">
         <button onclick="openCreateModal()" class="text-blue-400 hover:text-white text-xs whitespace-nowrap">+ 신규 그룹</button>
@@ -117,25 +119,23 @@
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind3bm9ocHByZGpudmRqY2NlZG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MTY1NzYsImV4cCI6MjA4OTM5MjU3Nn0.GYpMk0VTi4lSsrWtiqeW5AZ3BulCUv3lg13_VBJeyd4'
     )
 
-    const ministryCode = new URLSearchParams(location.search).get('ministry') || '0'
+    const ministryCode = (new URLSearchParams(location.search).get('ministry') || '').trim()
 
-    async function validateMinistry() {
-      if (ministryCode === '0') return
-      const { data: ministry } = await sb.from('COMM_CODE').select('code_cd')
+    async function initHome() {
+      if (!ministryCode) {
+        location.replace('season.html')
+        return
+      }
+      const { data: ministry } = await sb.from('COMM_CODE').select('code_cd, code_nm')
         .eq('code_group', 'ministry').eq('code_cd', ministryCode).maybeSingle()
       if (!ministry) {
-        location.href = `home.html?ministry=0`
+        location.replace('season.html')
+        return
       }
-    }
-    validateMinistry()
-
-    async function loadTitle() {
-      const { data: ministry } = await sb.from('COMM_CODE').select('code_nm')
-        .eq('code_group', 'ministry').eq('code_cd', ministryCode).maybeSingle()
-      const titleText = ministry?.code_nm ? `✝ ${ministry.code_nm}` : `✝ 연세대학교회 성경통독`
+      const titleText = ministry.code_nm ? `✝ ${ministry.code_nm}` : `✝ 연세대학교회 성경통독`
       document.getElementById('siteTitle').textContent = titleText
+      await Promise.all([loadGroups(), loadDailyVerse()])
     }
-    loadTitle()
 
     async function loadGroups() {
       const { data: groups } = await sb.from('groups').select('group_code, group_nm')
@@ -305,10 +305,9 @@
       if (e.key === 'Enter') document.getElementById('createConfirmBtn').click()
     })
 
-    loadGroups()
-    loadDailyVerse()
+    initHome()
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.3.2026.1119</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.4.261130.0930</footer>
 
 </body>
 </html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="favicon_io/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon_io/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon_io/favicon-16x16.png">
+  <link rel="icon" type="image/x-icon" href="favicon_io/favicon.ico">
+  <title>연세대학교회 성경통독 — 시즌 선택</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+
+  <header class="bg-blue-900 text-white py-6 shadow-lg">
+    <h1 class="text-2xl font-bold tracking-wide text-center">✝ 연세대학교회 성경통독</h1>
+    <p class="text-blue-300 text-base text-center mt-1">시즌을 선택하세요</p>
+  </header>
+
+  <main class="max-w-2xl mx-auto p-4">
+    <div id="seasonList" class="space-y-3">
+      <p class="text-gray-400 text-sm text-center py-10">불러오는 중...</p>
+    </div>
+  </main>
+
+  <script>
+    const { createClient } = supabase
+    const sb = createClient(
+      'https://wwnohpprdjnvdjccednr.supabase.co',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind3bm9ocHByZGpudmRqY2NlZG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MTY1NzYsImV4cCI6MjA4OTM5MjU3Nn0.GYpMk0VTi4lSsrWtiqeW5AZ3BulCUv3lg13_VBJeyd4'
+    )
+
+    function renderMessage(text, isError = false) {
+      const listEl = document.getElementById('seasonList')
+      listEl.innerHTML = ''
+      const p = document.createElement('p')
+      p.className = `${isError ? 'text-red-500' : 'text-gray-400'} text-sm text-center py-10`
+      p.textContent = text
+      listEl.appendChild(p)
+    }
+
+    async function loadSeasons() {
+      const { data: seasons, error } = await sb.from('COMM_CODE')
+        .select('code_cd, code_nm, description')
+        .eq('code_group', 'ministry')
+        .order('code_cd', { ascending: true })
+
+      if (error) {
+        console.error('시즌 목록 로드 오류:', error)
+        renderMessage('시즌 목록을 불러오지 못했습니다', true)
+        return
+      }
+
+      if (!seasons || seasons.length === 0) {
+        renderMessage('등록된 시즌이 없습니다')
+        return
+      }
+
+      seasons.sort((a, b) =>
+        (a.code_cd || '').localeCompare(b.code_cd || '', 'ko', { numeric: true })
+      )
+
+      const listEl = document.getElementById('seasonList')
+      listEl.innerHTML = ''
+
+      for (const s of seasons) {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'w-full flex items-center justify-between gap-4 bg-white hover:bg-blue-700 text-left text-gray-800 hover:text-white px-5 py-4 rounded-2xl shadow transition group'
+        btn.onclick = () => {
+          location.href = `home.html?ministry=${encodeURIComponent(s.code_cd)}`
+        }
+
+        const textWrap = document.createElement('div')
+        textWrap.className = 'min-w-0 flex-1'
+
+        const title = document.createElement('p')
+        title.className = 'font-bold text-base truncate'
+        title.textContent = s.code_nm || s.code_cd
+        textWrap.appendChild(title)
+
+        if (s.description) {
+          const desc = document.createElement('p')
+          desc.className = 'text-xs text-gray-500 group-hover:text-blue-100 mt-1'
+          desc.textContent = s.description
+          textWrap.appendChild(desc)
+        }
+
+        const arrow = document.createElement('span')
+        arrow.className = 'text-blue-500 group-hover:text-white group-hover:translate-x-0.5 text-base font-semibold transition-transform flex-shrink-0'
+        arrow.textContent = '→'
+
+        btn.appendChild(textWrap)
+        btn.appendChild(arrow)
+        listEl.appendChild(btn)
+      }
+    }
+
+    loadSeasons()
+  </script>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.4.261130.0930</footer>
+
+</body>
+</html>

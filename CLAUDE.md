@@ -7,10 +7,19 @@
 
 ---
 
+## 용어 규칙 (중요)
+
+- **시즌(Season) = 미니스트리(Ministry)**: 대화나 문서에서 두 용어를 혼용하더라도 동일한 개념이다.
+- **화면 표기**: 사용자에게 보이는 UI에서는 항상 **시즌**으로 표기한다.
+- **데이터베이스 / URL 파라미터**: `COMM_CODE`(`code_group = 'ministry'`), `groups.ministry_cd`, `users.ministry_cd`, URL 쿼리 파라미터 `?ministry=...` 등 내부 식별자는 **ministry**를 사용한다.
+
+---
+
 ## 파일 구조
 
 ```
-home.html             # 그룹 선택/생성 화면 (진입점)
+season.html           # 시즌 선택 화면 (ministry 미지정 시 기본 진입점)
+home.html             # 그룹 선택/생성 화면 (?ministry= 필수)
 index.html            # 그룹 메인: 리더보드 + 닉네임 로그인
 record.html           # 개인 진도 화면: 월별 장별 체크박스
 bible.html            # 성경 본문 읽기 화면
@@ -60,23 +69,26 @@ get_stats(p_group_code TEXT)
 
 ---
 
-## 그룹 시스템
+## 시즌 / 그룹 시스템
 
-- 진입점: `home.html` — 그룹 목록 표시, 신규 그룹 생성
-- URL 파라미터 `?group=그룹코드` 필수
-- 없으면 home.html로 리디렉션
-- record.html / bible.html은 그룹 없으면 index.html 리디렉션
+- 기본 진입점: `season.html` — `COMM_CODE`(`code_group = 'ministry'`) 목록을 `code_cd` 오름차순으로 표시
+- `home.html`은 `?ministry=시즌코드` 필수 (미지정 또는 미존재 코드면 `season.html`로 리디렉션)
+- `index.html` / `record.html` / `bible.html` / `edit.html` / `group-edit.html`에서 `ministry` 파라미터가 없으면:
+  - `group` 파라미터가 있으면 `groups` 테이블에서 `ministry_cd`를 조회하여 `COMM_CODE` 검증 후 해당 `?ministry=...`를 붙여 리디렉션
+  - `group`이 없거나 조회된 `ministry_cd` / 시즌이 유효하지 않으면 `season.html`로 리디렉션
+- URL 파라미터 `?group=그룹코드` 필수 (없으면 `home.html?ministry=...`로 리디렉션)
 - `?plan=N` — 그룹 최초 생성 시만 유효. 이미 존재하는 그룹은 기존 plan_set_id 유지
 - plan 파라미터 생략 시 plan_set_id = 1 (기본 플랜)
 
 ```
-home.html                                ← 그룹 선택/생성
-index.html?group=제1청장년               ← 그룹 메인 (plan_set_id=1)
-index.html?group=루체채플&plan=2         ← 첫 진입 시에만 plan 적용
-record.html?nickname=홍길동&group=제1청장년
-bible.html?nickname=홍길동&plan_id=1&book=창세기&chapter_no=1&sort_order=1&group=제1청장년
-group-edit.html?group=제1청장년          ← 그룹 편집
-edit.html?nickname=홍길동&group=제1청장년← 프로필 편집
+season.html                                ← 시즌 선택 (ministry 미지정 시 진입)
+home.html?ministry=0                       ← 그룹 선택/생성
+index.html?group=제1청장년&ministry=0      ← 그룹 메인 (plan_set_id=1)
+index.html?group=루체채플&plan=2&ministry=0← 첫 진입 시에만 plan 적용
+record.html?nickname=홍길동&group=제1청장년&ministry=0
+bible.html?nickname=홍길동&plan_id=1&book=창세기&chapter_no=1&sort_order=1&group=제1청장년&ministry=0
+group-edit.html?group=제1청장년&ministry=0 ← 그룹 편집
+edit.html?nickname=홍길동&group=제1청장년&ministry=0 ← 프로필 편집
 ```
 
 ---
@@ -123,11 +135,11 @@ bible.html은 사용자의 `bible_ver_cd`에 따라 본문 소스를 분기한�
 
 ## 버전 관리
 
-- 체계: `ver.major.minor.yyyy.mmdd` (예: ver.3.1.2026.0413)
+- 체계: `ver.major.minor.yymmdd.HH24mi` (예: ver.4.4.261130.0930)
 - major: 사용자 명시 요청 시만 변경
 - minor: 기능 추가/개선 배포마다 +1 (오류 수정 fix는 유지)
-- yyyy.mmdd: 배포 당일 날짜
-- 버전 표기 위치: `home.html` footer 우측 하단
+- yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
+- 버전 표기 위치: `home.html`, `season.html` footer 우측 하단
 - 변경 이력: `CHANGELOG.md`
 
 ---

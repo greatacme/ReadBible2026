@@ -95,10 +95,33 @@
       'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind3bm9ocHByZGpudmRqY2NlZG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MTY1NzYsImV4cCI6MjA4OTM5MjU3Nn0.GYpMk0VTi4lSsrWtiqeW5AZ3BulCUv3lg13_VBJeyd4'
     )
 
-    const groupCode  = new URLSearchParams(location.search).get('group')
-    const ministryCode = new URLSearchParams(location.search).get('ministry') || '0'
-    const planSetId  = parseInt(new URLSearchParams(location.search).get('plan')) || 1
-    const groupParam = groupCode ? `&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}` : ''
+    const params       = new URLSearchParams(location.search)
+    const groupCode    = (params.get('group') || '').trim()
+    const ministryCode = (params.get('ministry') || '').trim()
+    const planSetId    = parseInt(params.get('plan')) || 1
+    const groupParam   = groupCode && ministryCode ? `&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}` : ''
+
+    async function resolveMinistryAndRedirect(targetGroupCode, searchParams) {
+      if (!targetGroupCode) {
+        location.replace('season.html')
+        return
+      }
+      const { data: grp } = await sb.from('groups').select('ministry_cd')
+        .eq('group_code', targetGroupCode).maybeSingle()
+      const resolved = grp?.ministry_cd != null ? String(grp.ministry_cd).trim() : ''
+      if (!resolved) {
+        location.replace('season.html')
+        return
+      }
+      const { data: ministry } = await sb.from('COMM_CODE').select('code_cd')
+        .eq('code_group', 'ministry').eq('code_cd', resolved).maybeSingle()
+      if (!ministry) {
+        location.replace('season.html')
+        return
+      }
+      searchParams.set('ministry', resolved)
+      location.replace(`${location.pathname}?${searchParams.toString()}`)
+    }
 
     async function loadTitle() {
       const { data: ministry } = await sb.from('COMM_CODE').select('code_nm')
@@ -114,20 +137,6 @@
         document.getElementById('siteSubtitle').textContent = `${grp.group_nm} group`
       }
     }
-
-    document.addEventListener('DOMContentLoaded', async () => {
-      loadTitle()
-      if (!groupCode) {
-        location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
-        return
-      } else {
-        await loadGroupInfo()
-        const editBtn = document.getElementById('groupEditBtn')
-        editBtn.href = `group-edit.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
-        editBtn.classList.remove('hidden')
-        document.getElementById('shareBtn').classList.remove('hidden')
-      }
-    })
 
     let chartInstance = null
     let allStats = []
@@ -310,12 +319,26 @@
       setTimeout(() => { btn.textContent = '공유' }, 2000)
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
+      if (!ministryCode) {
+        await resolveMinistryAndRedirect(groupCode, params)
+        return
+      }
+      if (!groupCode) {
+        location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
+        return
+      }
       document.getElementById('homeBtn').onclick = () =>
         location.href = `home.html?ministry=${encodeURIComponent(ministryCode)}`
       document.getElementById('nicknameInput').addEventListener('keydown', e => {
         if (e.key === 'Enter') goRecord()
       })
+      const editBtn = document.getElementById('groupEditBtn')
+      editBtn.href = `group-edit.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
+      editBtn.classList.remove('hidden')
+      document.getElementById('shareBtn').classList.remove('hidden')
+      loadTitle()
+      await loadGroupInfo()
       initTabs()
       loadStats()
     })

@@ -89,17 +89,41 @@
     )
 
     const params       = new URLSearchParams(location.search)
-    const groupCode    = params.get('group')
-    const ministryCode = params.get('ministry') || '0'
-    if (!groupCode) location.href = `home.html?ministry=${encodeURIComponent(ministryCode)}`
+    const groupCode    = (params.get('group') || '').trim()
+    const ministryCode = (params.get('ministry') || '').trim()
+
+    async function resolveMinistryAndRedirect(targetGroupCode, searchParams) {
+      if (!targetGroupCode) {
+        location.replace('season.html')
+        return
+      }
+      const { data: grp } = await sb.from('groups').select('ministry_cd')
+        .eq('group_code', targetGroupCode).maybeSingle()
+      const resolved = grp?.ministry_cd != null ? String(grp.ministry_cd).trim() : ''
+      if (!resolved) {
+        location.replace('season.html')
+        return
+      }
+      const { data: ministry } = await sb.from('COMM_CODE').select('code_cd')
+        .eq('code_group', 'ministry').eq('code_cd', resolved).maybeSingle()
+      if (!ministry) {
+        location.replace('season.html')
+        return
+      }
+      searchParams.set('ministry', resolved)
+      location.replace(`${location.pathname}?${searchParams.toString()}`)
+    }
 
     // 그룹/미니스트리 존재 여부 검증
     async function validateGroup() {
       const { data: grp } = await sb.from('groups').select('group_code')
         .eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle()
-      if (!grp) location.href = `home.html?ministry=${encodeURIComponent(ministryCode)}`
+      if (!grp) {
+        location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
+        return false
+      }
+      return true
     }
-    validateGroup()
 
     // 그룹명 조회해서 초기화
     let currentGroupName = ''
@@ -111,7 +135,21 @@
         document.getElementById('inputGroup').value = grp.group_nm
       }
     }
-    loadGroupName()
+
+    async function bootstrap() {
+      if (!ministryCode) {
+        await resolveMinistryAndRedirect(groupCode, params)
+        return
+      }
+      if (!groupCode) {
+        location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
+        return
+      }
+      const valid = await validateGroup()
+      if (!valid) return
+      await loadGroupName()
+    }
+    bootstrap()
 
     document.getElementById('backBtn').onclick = () =>
       location.href = `index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`

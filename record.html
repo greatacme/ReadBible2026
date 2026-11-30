@@ -69,20 +69,44 @@
 
     const params       = new URLSearchParams(location.search)
     const nickname     = params.get('nickname')
-    const groupCode    = params.get('group')
-    const ministryCode = params.get('ministry') || '0'
+    const groupCode    = (params.get('group') || '').trim()
+    const ministryCode = (params.get('ministry') || '').trim()
     const testament    = params.get('testament') || localStorage.getItem('readbible_tab') || 'ALL'
-    if (!nickname || !groupCode) location.href = `index.html?group=${encodeURIComponent(groupCode || '')}&ministry=${encodeURIComponent(ministryCode)}`
-    const groupParam = `&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}&testament=${testament}`
-    const fontSizeKey = `readbible_font_size:${groupCode}:${ministryCode}:${nickname}`
+    const groupParam   = groupCode && ministryCode ? `&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}&testament=${testament}` : ''
+    const fontSizeKey  = `readbible_font_size:${groupCode}:${ministryCode}:${nickname}`
+
+    async function resolveMinistryAndRedirect(targetGroupCode, searchParams) {
+      if (!targetGroupCode) {
+        location.replace('season.html')
+        return
+      }
+      const { data: grp } = await sb.from('groups').select('ministry_cd')
+        .eq('group_code', targetGroupCode).maybeSingle()
+      const resolved = grp?.ministry_cd != null ? String(grp.ministry_cd).trim() : ''
+      if (!resolved) {
+        location.replace('season.html')
+        return
+      }
+      const { data: ministry } = await sb.from('COMM_CODE').select('code_cd')
+        .eq('code_group', 'ministry').eq('code_cd', resolved).maybeSingle()
+      if (!ministry) {
+        location.replace('season.html')
+        return
+      }
+      searchParams.set('ministry', resolved)
+      location.replace(`${location.pathname}?${searchParams.toString()}`)
+    }
 
     // 그룹/미니스트리 존재 여부 검증
     async function validateGroup() {
       const { data: grp } = await sb.from('groups').select('group_code')
         .eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle()
-      if (!grp) location.href = `index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
+      if (!grp) {
+        location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
+        return false
+      }
+      return true
     }
-    validateGroup()
 
     const DAYS = ['일', '월', '화', '수', '목', '금', '토']
     const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())
@@ -394,7 +418,25 @@
       focusFirstUnchecked()
     }
 
-    loadRecords()
+    async function bootstrap() {
+      if (!ministryCode) {
+        await resolveMinistryAndRedirect(groupCode, params)
+        return
+      }
+      if (!groupCode) {
+        location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
+        return
+      }
+      if (!nickname) {
+        location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
+        return
+      }
+      const valid = await validateGroup()
+      if (!valid) return
+      await loadRecords()
+    }
+
+    bootstrap()
   </script>
 </body>
 </html>
