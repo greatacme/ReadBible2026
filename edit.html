@@ -249,38 +249,65 @@
     }
 
     // ── 기록 이전 ─────────────────────────────────────────────────────────
-    async function migrateRecords(userId, newPlanSetCd) {
-      // 완료된 기록의 book, chapter_no 조회
-      const { data: completed } = await sb.from('records')
-        .select('plans(book, chapter_no)')
-        .eq('user_id', userId)
-        .eq('completed', true)
-      if (!completed || completed.length === 0) return
+    async function fetchAllRows(buildQuery, pageSize = 1000) {
+      const rows = []
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await buildQuery().range(from, from + pageSize - 1)
+        if (error) throw error
+        if (!data || data.length === 0) break
+        rows.push(...data)
+        if (data.length < pageSize) break
+      }
+      return rows
+    }
 
-      // 새 plan_set의 plan_id 맵 { "책:장" → id }
-      const { data: newPlans } = await sb.from('plans')
-        .select('id, book, chapter_no')
-        .eq('plan_set_cd', newPlanSetCd)
-      if (!newPlans) return
+    async function migrateRecords(userId, newPlanSetCd) {
+      // 완료된 기록의 book, chapter_no, updated_at 전체 조회 (1,000건 제한 대응)
+      const completed = await fetchAllRows(() =>
+        sb.from('records')
+          .select('id, updated_at, plans(book, chapter_no)')
+          .eq('user_id', userId)
+          .eq('completed', true)
+          .order('id', { ascending: true })
+      )
+      if (completed.length === 0) return
+
+      // 새 plan_set의 plan_id 맵 { "책:장" → id } 전체 조회 (1,000건 제한 대응)
+      const newPlans = await fetchAllRows(() =>
+        sb.from('plans')
+          .select('id, book, chapter_no')
+          .eq('plan_set_cd', newPlanSetCd)
+          .order('id', { ascending: true })
+      )
+      if (newPlans.length === 0) return
 
       const planMap = {}
       for (const p of newPlans) planMap[`${p.book}:${p.chapter_no}`] = p.id
 
-      // 기존 records 삭제
-      await sb.from('records').delete().eq('user_id', userId)
-
-      // 매칭되는 새 plan_id로 records 삽입
+      // 매칭되는 새 plan_id로 records 준비 (원래 updated_at 유지)
       const now = new Date().toISOString()
-      const newRecords = completed
-        .map(r => {
-          const { book, chapter_no } = r.plans
-          const newPlanId = planMap[`${book}:${chapter_no}`]
-          return newPlanId ? { user_id: userId, plan_id: newPlanId, completed: true, updated_at: now } : null
-        })
-        .filter(Boolean)
+      const deduped = new Map()
+      for (const r of completed) {
+        if (!r.plans) continue
+        const { book, chapter_no } = r.plans
+        const newPlanId = planMap[`${book}:${chapter_no}`]
+        if (!newPlanId) continue
+        const updatedAt = r.updated_at || now
+        const prev = deduped.get(newPlanId)
+        if (!prev || updatedAt < prev.updated_at) {
+          deduped.set(newPlanId, { user_id: userId, plan_id: newPlanId, completed: true, updated_at: updatedAt })
+        }
+      }
+      const newRecords = Array.from(deduped.values())
 
-      if (newRecords.length > 0) {
-        await sb.from('records').insert(newRecords)
+      // 기존 records 삭제
+      const { error: deleteError } = await sb.from('records').delete().eq('user_id', userId)
+      if (deleteError) throw deleteError
+
+      // 새 records 분할 삽입
+      for (let i = 0; i < newRecords.length; i += 500) {
+        const { error: insertError } = await sb.from('records').insert(newRecords.slice(i, i + 500))
+        if (insertError) throw insertError
       }
     }
 
@@ -325,9 +352,16 @@
           if (choice === null) return  // 취소
 
           if (choice === true) {
-            await migrateRecords(user.id, newPlanSetCd)
+            try {
+              await migrateRecords(user.id, newPlanSetCd)
+            } catch (e) {
+              console.error(e)
+              showError('기록 이전 중 오류가 발생했습니다.')
+              return
+            }
           } else {
-            await sb.from('records').delete().eq('user_id', user.id)
+            const { error: delError } = await sb.from('records').delete().eq('user_id', user.id)
+            if (delError) { showError('기록 삭제 중 오류가 발생했습니다.'); return }
           }
         }
 

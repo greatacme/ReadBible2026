@@ -6,6 +6,12 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.4.261202.1400
+- fix: 플랜이 다른 그룹으로 이동 시 기록 이관 정확도 개선
+  - `edit.html`에서 완료 기록 이관 시 이관일시 대신 원래 기록의 `updated_at`을 그대로 유지하도록 수정
+  - `records`·`plans` 조회에 `.range()` 페이지네이션을 적용해 Supabase 기본 1,000건 제한 초과 시 기록 누락 방지
+  - 새 `records` 삽입을 500건 단위로 분할하고, 기록 이전/삭제 오류 시 그룹 이동을 중단하도록 예외 처리 보완
+
 ## ver.4.4.261130.0930
 - feat: 시즌 선택 화면(`season.html`) 추가 및 `ministry` 기본값 `'0'` 제거
   - `season.html`에서 `COMM_CODE`(`code_group = 'ministry'`) 목록을 `code_cd` 오름차순으로 조회해 시즌명(`code_nm`) 및 설명(`description`) 표시
