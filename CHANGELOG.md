@@ -6,6 +6,12 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.5.261209.1723
+- feat: 홈 화면 오늘의 성경 말씀을 YouVersion Verse Image로 교체
+  - `home.html`에서 `bible_verses_180.json` 텍스트 카드 대신 YouVersion Verse of the Day 한국어(`ko`) 말씀 이미지(`size=card`)를 표시
+  - KST 기준 연중 일수로 조회하고 `localStorage`에 당일 결과를 캐싱하며, 조회 실패 시 카드를 숨김 처리
+  - 불필요해진 `Song Myung` 웹폰트 링크 제거
+
 ## ver.4.4.261202.1400
 - fix: 플랜이 다른 그룹으로 이동 시 기록 이관 정확도 개선
   - `edit.html`에서 완료 기록 이관 시 이관일시 대신 원래 기록의 `updated_at`을 그대로 유지하도록 수정

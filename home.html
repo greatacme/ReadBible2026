@@ -8,9 +8,6 @@
   <link rel="icon" type="image/png" sizes="16x16" href="favicon_io/favicon-16x16.png">
   <link rel="icon" type="image/x-icon" href="favicon_io/favicon.ico">
   <title>연세대학교회 성경통독 — 그룹 선택</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Song+Myung&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -81,11 +78,14 @@
       <p class="text-gray-400 text-sm text-center py-10">불러오는 중...</p>
     </div>
 
-    <article id="dailyVerseCard" class="hidden relative overflow-hidden rounded-xl bg-blue-900 px-5 py-6 shadow-lg border border-blue-950">
-      <span aria-hidden="true" class="absolute -top-6 left-3 text-8xl leading-none text-white/10" style="font-family: 'Song Myung', serif;">“</span>
-      <h2 class="relative mb-4 text-sm font-semibold text-blue-200">오늘의 성경 말씀</h2>
-      <p id="dailyVerseText" class="relative text-slate-50 text-xl leading-9" style="font-family: 'Song Myung', serif;"></p>
-      <p id="dailyVerseReference" class="relative mt-5 text-right text-sm font-semibold text-blue-200"></p>
+    <article id="dailyVerseCard" class="hidden bg-white rounded-2xl shadow p-4 sm:p-5 border border-gray-100">
+      <h2 class="mb-3 text-sm font-semibold text-gray-700">오늘의 성경 말씀</h2>
+      <figure class="max-w-md mx-auto">
+        <div id="dailyVerseImageWrap" class="overflow-hidden rounded-xl bg-slate-100">
+          <img id="dailyVerseImage" alt="오늘의 성경 말씀" class="block w-full h-auto"/>
+        </div>
+        <figcaption id="dailyVerseAttribution" class="hidden mt-2 text-right text-[11px] text-gray-400"></figcaption>
+      </figure>
     </article>
 
     <!-- 관련 링크 -->
@@ -168,31 +168,123 @@
       return /^[\p{L}\p{N}\p{M}\s\-_.()]+$/u.test(text)
     }
 
-    function getDailyVerseIndex(length) {
-      const today = new Date()
-      const key = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`
-      let hash = 0
-      for (const char of key) {
-        hash = ((hash * 31) + char.charCodeAt(0)) >>> 0
+    const YOUVERSION_API_BASE = 'https://api.youversion.com/v1'
+    const YOUVERSION_APP_KEY = 'RNuGQ8nIJAkPojszfsd3VY3djsIAvxTaGAvs2YZkiA79VVjK'
+    const DAILY_VERSE_CACHE_KEY = 'readbible_daily_verse_image_v1'
+
+    function getKstDateInfo() {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(new Date())
+      const year = Number(parts.find(p => p.type === 'year').value)
+      const month = Number(parts.find(p => p.type === 'month').value)
+      const day = Number(parts.find(p => p.type === 'day').value)
+      const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+      const dayOfYear = Math.floor((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 0)) / 86400000)
+      return { dateKey, dayOfYear }
+    }
+
+    function parseMaxAgeSeconds(cacheControl, fallbackSec = 86400) {
+      if (!cacheControl) return fallbackSec
+      const match = /max-age=(\d+)/i.exec(cacheControl)
+      return match ? Number(match[1]) : fallbackSec
+    }
+
+    function renderDailyVerseImage(record) {
+      if (!record || !record.imageUrl) return
+      const card = document.getElementById('dailyVerseCard')
+      const wrap = document.getElementById('dailyVerseImageWrap')
+      const img = document.getElementById('dailyVerseImage')
+      const attrEl = document.getElementById('dailyVerseAttribution')
+
+      if (record.aspectRatio) {
+        wrap.style.aspectRatio = String(record.aspectRatio)
       }
-      return hash % length
+      if (record.width && record.height) {
+        img.width = record.width
+        img.height = record.height
+      }
+      img.alt = record.passageId ? `오늘의 성경 말씀 (${record.passageId})` : '오늘의 성경 말씀'
+
+      if (record.attribution) {
+        attrEl.textContent = record.attribution
+        attrEl.classList.remove('hidden')
+      } else {
+        attrEl.classList.add('hidden')
+      }
+
+      img.onload = () => card.classList.remove('hidden')
+      img.onerror = () => card.classList.add('hidden')
+      img.src = record.imageUrl
+      if (img.complete && img.naturalWidth > 0) {
+        card.classList.remove('hidden')
+      }
     }
 
     async function loadDailyVerse() {
       try {
-        const response = await fetch('bible_verses_180.json', { cache: 'no-store' })
-        if (!response.ok) throw new Error('Failed to load daily verse')
+        const { dateKey, dayOfYear } = getKstDateInfo()
 
-        const verses = await response.json()
-        const candidates = verses.filter(v => v && v.text && v.reference)
-        if (candidates.length === 0) return
+        try {
+          const cachedRaw = localStorage.getItem(DAILY_VERSE_CACHE_KEY)
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw)
+            if (cached && cached.dateKey === dateKey && cached.imageUrl && Date.now() < cached.expiresAt) {
+              renderDailyVerseImage(cached)
+              return
+            }
+          }
+        } catch (_) {}
 
-        const verse = candidates[getDailyVerseIndex(candidates.length)]
-        document.getElementById('dailyVerseText').textContent = verse.text
-        document.getElementById('dailyVerseReference').textContent = verse.reference
-        document.getElementById('dailyVerseCard').classList.remove('hidden')
+        const headers = {
+          'X-YVP-App-Key': YOUVERSION_APP_KEY,
+          'Accept': 'application/json'
+        }
+
+        const votdRes = await fetch(
+          `${YOUVERSION_API_BASE}/verse-of-the-days/${dayOfYear}?language_ranges[]=ko`,
+          { headers }
+        )
+        if (!votdRes.ok) return
+        const votd = await votdRes.json()
+        if (!votd || !votd.image_id) return
+
+        const imgRes = await fetch(
+          `${YOUVERSION_API_BASE}/images/${encodeURIComponent(votd.image_id)}`,
+          { headers }
+        )
+        if (!imgRes.ok) return
+        const imgData = await imgRes.json()
+        if (!imgData || !imgData.image_url) return
+
+        const url = new URL(imgData.image_url)
+        url.searchParams.set('size', 'card')
+
+        const maxAgeSec = Math.min(
+          parseMaxAgeSeconds(votdRes.headers.get('cache-control')),
+          parseMaxAgeSeconds(imgRes.headers.get('cache-control'))
+        )
+        const record = {
+          dateKey,
+          imageUrl: url.toString(),
+          passageId: imgData.passage_id || votd.passage_id || '',
+          attribution: imgData.attribution || '',
+          width: imgData.width || null,
+          height: imgData.height || null,
+          aspectRatio: imgData.aspect_ratio || null,
+          expiresAt: Date.now() + maxAgeSec * 1000
+        }
+
+        try {
+          localStorage.setItem(DAILY_VERSE_CACHE_KEY, JSON.stringify(record))
+        } catch (_) {}
+
+        renderDailyVerseImage(record)
       } catch (error) {
-        console.warn(error)
+        console.warn('Failed to load YouVersion verse image:', error)
       }
     }
 
@@ -307,7 +399,7 @@
 
     initHome()
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.4.261202.1400</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.5.261209.1723</footer>
 
 </body>
 </html>
