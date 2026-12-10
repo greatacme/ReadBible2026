@@ -201,7 +201,7 @@
         return
       }
       const { data: grp } = await sb.from('groups').select('ministry_cd')
-        .eq('group_code', targetGroupCode).maybeSingle()
+        .eq('group_code', targetGroupCode).eq('use_yn', 'Y').maybeSingle()
       const resolved = grp?.ministry_cd != null ? String(grp.ministry_cd).trim() : ''
       if (!resolved) {
         location.replace('season.html')
@@ -220,7 +220,7 @@
     // 그룹/미니스트리 존재 여부 검증
     async function validateGroup() {
       const { data: grp } = await sb.from('groups').select('group_code')
-        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle()
+        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle()
       if (!grp) {
         location.replace(`record.html?nickname=${encodeURIComponent(nickname)}&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
         return false
@@ -287,7 +287,7 @@
         if (select) select.disabled = true
         const { error } = await sb.from('users')
           .update({ bible_ver_cd: bibleVerCd })
-          .eq('id', userId)
+          .eq('id', userId).eq('use_yn', 'Y')
         if (error) throw error
 
         showSaveIndicator()
@@ -698,8 +698,8 @@
     async function init() {
       // groups + user 조회 병렬
       const [{ data: grp }, { data: user }] = await Promise.all([
-        sb.from('groups').select('plan_set_cd').eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle(),
-        sb.from('users').select('id, bible_ver_cd').eq('nickname', nickname).eq('group_code', groupCode).maybeSingle()
+        sb.from('groups').select('plan_set_cd').eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle(),
+        sb.from('users').select('id, bible_ver_cd').eq('nickname', nickname).eq('group_code', groupCode).eq('use_yn', 'Y').maybeSingle()
       ])
       planSetCd = grp?.plan_set_cd ?? '1'
       syncBibleVersionPreview()

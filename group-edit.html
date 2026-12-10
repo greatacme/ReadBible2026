@@ -98,7 +98,7 @@
         return
       }
       const { data: grp } = await sb.from('groups').select('ministry_cd')
-        .eq('group_code', targetGroupCode).maybeSingle()
+        .eq('group_code', targetGroupCode).eq('use_yn', 'Y').maybeSingle()
       const resolved = grp?.ministry_cd != null ? String(grp.ministry_cd).trim() : ''
       if (!resolved) {
         location.replace('season.html')
@@ -117,7 +117,7 @@
     // 그룹/미니스트리 존재 여부 검증
     async function validateGroup() {
       const { data: grp } = await sb.from('groups').select('group_code')
-        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle()
+        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle()
       if (!grp) {
         location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
         return false
@@ -129,7 +129,7 @@
     let currentGroupName = ''
     async function loadGroupName() {
       const { data: grp } = await sb.from('groups').select('group_nm')
-        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle()
+        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle()
       if (grp?.group_nm) {
         currentGroupName = grp.group_nm
         document.getElementById('inputGroup').value = grp.group_nm
@@ -176,7 +176,7 @@
       // 그룹명 변경 (group_code는 불변)
       const { error } = await sb.from('groups')
         .update({ group_nm: newGroupName })
-        .eq('group_code', groupCode).eq('ministry_cd', ministryCode)
+        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y')
       if (error) { showError('저장 중 오류가 발생했습니다.'); return }
 
       location.href = `index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
@@ -231,7 +231,9 @@
       }
 
       setDeleteConfirmEnabled(false)
-      const { error } = await sb.from('groups').delete().eq('group_code', groupCode).eq('ministry_cd', ministryCode)
+      const { error } = await sb.from('groups')
+        .update({ use_yn: 'N' })
+        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y')
       if (error) {
         errEl.textContent = '삭제 중 오류가 발생했습니다.'
         errEl.classList.remove('hidden')
@@ -257,8 +259,9 @@
     document.getElementById('deleteBtn').onclick = async () => {
       document.getElementById('errorMsg').classList.add('hidden')
 
-      // 소속 사용자 수 확인
-      const { data: users, error } = await sb.from('users').select('id').eq('group_code', groupCode)
+      // 소속 활성 사용자 수 확인
+      const { data: users, error } = await sb.from('users').select('id')
+        .eq('group_code', groupCode).eq('use_yn', 'Y')
       if (error) {
         showError('사용자 확인 중 오류가 발생했습니다.')
         return

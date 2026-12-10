@@ -6,6 +6,15 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.6.261210.1553
+- feat: 그룹 및 사용자 삭제를 소프트 삭제(`use_yn = 'N'`)로 전환하고 사용자 삭제 시 닉네임 확인 모달 추가
+  - `supabase_migration_soft_delete_use_yn.sql`: `groups.use_yn`, `users.use_yn` 컬럼 추가, 활성 사용자(`use_yn = 'Y'`) 기준 부분 유니크 인덱스(`users_nickname_group_active_unique`) 적용, `get_stats_v3` 활성 필터 반영
+  - `edit.html`: 계정 삭제 시 닉네임 입력 확인 모달(`#deleteUserModal`)을 거쳐 `records`를 보존한 채 `users.use_yn = 'N'`으로 비활성화
+  - `group-edit.html`: 활성 사용자(`use_yn = 'Y'`)가 없을 때 암호 확인 후 `groups.use_yn = 'N'`으로 비활성화
+  - 전 페이지(`home.html`, `index.html`, `record.html`, `bible.html`, `edit.html`, `group-edit.html`)의 `groups`·`users` 조회에 `use_yn = 'Y'` 조건 반영 및 그룹 생성 시 `insert().select('group_code').single()` 사용
+- feat: 시즌 선택 화면(`season.html`) 진입 시 관리자 암호 확인 추가
+  - 기존 그룹 생성/삭제와 동일한 암호 입력(힌트: `196FA`)을 통과해야 시즌 목록을 조회·표시하도록 변경
+
 ## ver.4.5.261209.1723
 - feat: 홈 화면 오늘의 성경 말씀을 YouVersion Verse Image로 교체
   - `home.html`에서 `bible_verses_180.json` 텍스트 카드 대신 YouVersion Verse of the Day 한국어(`ko`) 말씀 이미지(`size=card`)를 표시

@@ -139,7 +139,7 @@
 
     async function loadGroups() {
       const { data: groups } = await sb.from('groups').select('group_code, group_nm')
-        .eq('ministry_cd', ministryCode)
+        .eq('ministry_cd', ministryCode).eq('use_yn', 'Y')
       if (groups) groups.sort((a, b) =>
         (a.group_nm || '').localeCompare(b.group_nm || '', 'ko', { numeric: true })
       )
@@ -363,22 +363,14 @@
       }
 
       // 신규 그룹 생성 (group_code는 자동 채번)
-      const { error } = await sb.from('groups').insert({
+      const { data: newGroup, error } = await sb.from('groups').insert({
         group_nm: groupName,
         plan_set_cd: planSetCd,
-        ministry_cd: ministryCode
-      })
-      if (error) {
+        ministry_cd: ministryCode,
+        use_yn: 'Y'
+      }).select('group_code').single()
+      if (error || !newGroup) {
         errEl.textContent = '생성 중 오류가 발생했습니다.'
-        errEl.classList.remove('hidden')
-        return
-      }
-
-      // 생성된 그룹의 code 조회
-      const { data: newGroup } = await sb.from('groups').select('group_code')
-        .eq('group_nm', groupName).eq('ministry_cd', ministryCode).maybeSingle()
-      if (!newGroup) {
-        errEl.textContent = '그룹 생성 후 조회에 실패했습니다.'
         errEl.classList.remove('hidden')
         return
       }
@@ -399,7 +391,7 @@
 
     initHome()
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.5.261209.1723</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.6.261210.1553</footer>
 
 </body>
 </html>

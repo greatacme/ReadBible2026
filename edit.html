@@ -44,6 +44,30 @@
     </div>
   </div>
 
+  <!-- 계정 삭제 닉네임 확인 모달 -->
+  <div id="deleteUserModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <form accept-charset="UTF-8" onsubmit="return false;" class="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full space-y-4">
+      <p class="font-semibold text-gray-800">계정 삭제</p>
+      <p id="deleteUserModalDesc" class="text-gray-600 text-xs leading-relaxed"></p>
+      <div>
+        <label for="deleteUserNickname" class="block text-xs font-semibold text-gray-500 mb-1">닉네임 확인</label>
+        <input id="deleteUserNickname" type="text" autocomplete="off"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+      </div>
+      <p id="deleteUserError" class="text-red-500 text-xs hidden"></p>
+      <div class="flex gap-2">
+        <button id="deleteUserCancelBtn" type="button"
+          class="flex-1 border border-gray-300 text-gray-600 font-semibold py-2 rounded-lg text-sm hover:bg-gray-50 transition">
+          취소
+        </button>
+        <button id="deleteUserConfirmBtn" type="button" disabled
+          class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-lg text-sm transition opacity-50 cursor-not-allowed">
+          삭제
+        </button>
+      </div>
+    </form>
+  </div>
+
   <main class="max-w-2xl mx-auto p-4">
     <form accept-charset="UTF-8" onsubmit="return false;">
       <div class="bg-white rounded-2xl shadow p-5 space-y-5">
@@ -123,7 +147,7 @@
         return
       }
       const { data: grp } = await sb.from('groups').select('ministry_cd')
-        .eq('group_code', targetGroupCode).maybeSingle()
+        .eq('group_code', targetGroupCode).eq('use_yn', 'Y').maybeSingle()
       const resolved = grp?.ministry_cd != null ? String(grp.ministry_cd).trim() : ''
       if (!resolved) {
         location.replace('season.html')
@@ -146,7 +170,7 @@
     // 그룹/미니스트리 존재 여부 검증
     async function validateGroup() {
       const { data: grp } = await sb.from('groups').select('group_code')
-        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle()
+        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle()
       if (!grp) {
         location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
         return false
@@ -171,7 +195,11 @@
     // 사용자 정보 로드 (성경 버전 포함)
     async function loadUser() {
       const { data: user } = await sb.from('users').select('bible_ver_cd')
-        .eq('nickname', nickname).eq('group_code', groupCode).maybeSingle()
+        .eq('nickname', nickname).eq('group_code', groupCode).eq('use_yn', 'Y').maybeSingle()
+      if (!user) {
+        location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
+        return
+      }
       if (user?.bible_ver_cd) {
         document.getElementById('inputBibleVer').value = user.bible_ver_cd
       } else {
@@ -185,7 +213,7 @@
     // 그룹 목록 로드
     async function loadGroups() {
       const { data: groups } = await sb.from('groups').select('group_code, group_nm')
-        .eq('ministry_cd', ministryCode)
+        .eq('ministry_cd', ministryCode).eq('use_yn', 'Y')
       if (!groups) return
       groups.sort((a, b) => a.group_code.localeCompare(b.group_code, 'ko', { numeric: true }))
       const sel = document.getElementById('inputGroup')
@@ -325,13 +353,13 @@
 
       // 현재 사용자 조회
       const { data: user } = await sb.from('users').select('id')
-        .eq('nickname', nickname).eq('group_code', groupCode).maybeSingle()
+        .eq('nickname', nickname).eq('group_code', groupCode).eq('use_yn', 'Y').maybeSingle()
       if (!user) { showError('사용자를 찾을 수 없습니다.'); return }
 
-      // 닉네임+그룹 중복 확인 (자신 제외)
+      // 닉네임+그룹 중복 확인 (자신 제외, 활성 사용자 기준)
       if (newNickname !== nickname || newGroup !== groupCode) {
         const { data: dup } = await sb.from('users').select('id')
-          .eq('nickname', newNickname).eq('group_code', newGroup).maybeSingle()
+          .eq('nickname', newNickname).eq('group_code', newGroup).eq('use_yn', 'Y').maybeSingle()
         if (dup && dup.id !== user.id) {
           showError('해당 그룹에 이미 같은 닉네임이 존재합니다.')
           return
@@ -341,8 +369,8 @@
       // 그룹 변경 시 plan_set_cd 비교
       if (newGroup !== groupCode) {
         const [{ data: oldGrp }, { data: newGrp }] = await Promise.all([
-          sb.from('groups').select('plan_set_cd').eq('group_code', groupCode).eq('ministry_cd', ministryCode).maybeSingle(),
-          sb.from('groups').select('plan_set_cd').eq('group_code', newGroup).eq('ministry_cd', ministryCode).maybeSingle(),
+          sb.from('groups').select('plan_set_cd').eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle(),
+          sb.from('groups').select('plan_set_cd').eq('group_code', newGroup).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle(),
         ])
         const oldPlanSetCd = oldGrp?.plan_set_cd ?? '1'
         const newPlanSetCd = newGrp?.plan_set_cd ?? '1'
@@ -369,25 +397,96 @@
 
       const { error } = await sb.from('users')
         .update({ nickname: newNickname, group_code: newGroup, bible_ver_cd: newBibleVer })
-        .eq('id', user.id)
+        .eq('id', user.id).eq('use_yn', 'Y')
       if (error) { showError('저장 중 오류가 발생했습니다.'); return }
 
       localStorage.setItem(fontSizeKey(newNickname, newGroup), String(fontSizePct))
       location.href = `record.html?nickname=${encodeURIComponent(newNickname)}&group=${encodeURIComponent(newGroup)}&ministry=${encodeURIComponent(ministryCode)}`
     }
 
-    // ── 삭제 ─────────────────────────────────────────────────────────────
-    document.getElementById('deleteBtn').onclick = async () => {
-      if (!confirm(`'${nickname}' 계정과 모든 기록을 삭제합니다. 계속하시겠습니까?`)) return
+    // ── 계정 삭제 (소프트 삭제 + 닉네임 확인) ────────────────────────────
+    function setDeleteUserConfirmEnabled(enabled) {
+      const btn = document.getElementById('deleteUserConfirmBtn')
+      btn.disabled = !enabled
+      if (enabled) {
+        btn.classList.remove('opacity-50', 'cursor-not-allowed')
+      } else {
+        btn.classList.add('opacity-50', 'cursor-not-allowed')
+      }
+    }
 
-      const { data: user } = await sb.from('users').select('id')
-        .eq('nickname', nickname).eq('group_code', groupCode).maybeSingle()
-      if (!user) { showError('사용자를 찾을 수 없습니다.'); return }
+    function checkDeleteUserNickname() {
+      document.getElementById('deleteUserError').classList.add('hidden')
+      const inputVal = document.getElementById('deleteUserNickname').value.trim()
+      setDeleteUserConfirmEnabled(Boolean(nickname) && inputVal === nickname)
+    }
 
-      await sb.from('records').delete().eq('user_id', user.id)
-      await sb.from('users').delete().eq('id', user.id)
+    function openDeleteUserModal() {
+      const inputEl = document.getElementById('deleteUserNickname')
+      document.getElementById('deleteUserModalDesc').textContent =
+        `'${nickname}' 계정을 삭제하시겠습니까? 삭제를 확인하려면 아래에 닉네임을 입력해주세요.`
+      inputEl.value = ''
+      inputEl.placeholder = nickname || ''
+      document.getElementById('deleteUserError').classList.add('hidden')
+      setDeleteUserConfirmEnabled(false)
+      document.getElementById('deleteUserModal').classList.remove('hidden')
+      inputEl.focus()
+    }
+
+    function closeDeleteUserModal() {
+      document.getElementById('deleteUserModal').classList.add('hidden')
+    }
+
+    async function confirmDeleteUser() {
+      const inputVal = document.getElementById('deleteUserNickname').value.trim()
+      const errEl    = document.getElementById('deleteUserError')
+      errEl.classList.add('hidden')
+
+      if (!nickname || inputVal !== nickname) {
+        errEl.textContent = '닉네임이 일치하지 않습니다.'
+        errEl.classList.remove('hidden')
+        return
+      }
+
+      setDeleteUserConfirmEnabled(false)
+
+      const { data: user, error: findError } = await sb.from('users').select('id')
+        .eq('nickname', nickname).eq('group_code', groupCode).eq('use_yn', 'Y').maybeSingle()
+      if (findError || !user) {
+        errEl.textContent = findError ? '사용자 조회 중 오류가 발생했습니다.' : '사용자를 찾을 수 없습니다.'
+        errEl.classList.remove('hidden')
+        setDeleteUserConfirmEnabled(document.getElementById('deleteUserNickname').value.trim() === nickname)
+        return
+      }
+
+      const { error: updateError } = await sb.from('users')
+        .update({ use_yn: 'N' })
+        .eq('id', user.id).eq('use_yn', 'Y')
+      if (updateError) {
+        errEl.textContent = '삭제 중 오류가 발생했습니다.'
+        errEl.classList.remove('hidden')
+        setDeleteUserConfirmEnabled(document.getElementById('deleteUserNickname').value.trim() === nickname)
+        return
+      }
 
       location.href = `index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
+    }
+
+    document.getElementById('deleteUserNickname').addEventListener('input', checkDeleteUserNickname)
+    document.getElementById('deleteUserNickname').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        confirmDeleteUser()
+      } else if (e.key === 'Escape') {
+        closeDeleteUserModal()
+      }
+    })
+    document.getElementById('deleteUserCancelBtn').onclick = closeDeleteUserModal
+    document.getElementById('deleteUserConfirmBtn').onclick = confirmDeleteUser
+
+    document.getElementById('deleteBtn').onclick = () => {
+      hideError()
+      openDeleteUserModal()
     }
   </script>
 </body>
