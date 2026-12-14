@@ -6,6 +6,11 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.6.261214.1142
+- fix: `get_stats_v3` 완독률(`rate`) 정밀도를 소수 셋째 자리로 확대하고 화면 표시는 소수 첫째 자리 반올림 유지
+  - `supabase_migration_get_stats_v3_rate_precision.sql`: `get_stats_v3`의 `rate` 계산을 `ROUND(..., 1)`에서 `ROUND(..., 3)`으로 변경하여 반올림 동률로 인한 순위 역전 방지
+  - `index.html`: TOP 차트 및 개인별 진도 목록에서 `formatRate()`로 소수 첫째 자리 반올림 값 표시
+
 ## ver.4.6.261210.1553
 - feat: 그룹 및 사용자 삭제를 소프트 삭제(`use_yn = 'N'`)로 전환하고 사용자 삭제 시 닉네임 확인 모달 추가
   - `supabase_migration_soft_delete_use_yn.sql`: `groups.use_yn`, `users.use_yn` 컬럼 추가, 활성 사용자(`use_yn = 'Y'`) 기준 부분 유니크 인덱스(`users_nickname_group_active_unique`) 적용, `get_stats_v3` 활성 필터 반영

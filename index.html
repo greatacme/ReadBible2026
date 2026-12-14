@@ -225,10 +225,14 @@
       renderChart(allStats.slice(0, topN))
     }
 
+    function formatRate(rate) {
+      return Math.round(Number(rate) * 10) / 10
+    }
+
     function renderChart(data) {
       const canvas = document.getElementById('chart')
       canvas.classList.remove('hidden')
-      const maxVal = Math.max(100, ...data.map(d => Number(d.rate)))
+      const maxVal = Math.max(100, ...data.map(d => formatRate(d.rate)))
       const fontSize = data.length <= 3 ? 14 : data.length <= 5 ? 11 : 9
       if (chartInstance) chartInstance.destroy()
       chartInstance = new Chart(canvas.getContext('2d'), {
@@ -237,7 +241,7 @@
           labels: data.map(d => d.nickname),
           datasets: [{
             label: '완독률 (%)',
-            data: data.map(d => Number(d.rate)),
+            data: data.map(d => formatRate(d.rate)),
             backgroundColor: data.map((_, i) => {
               const colors = (TAB_THEMES[currentTestament] || TAB_THEMES.ALL).barColors
               return colors[Math.min(i, colors.length - 1)]
@@ -267,7 +271,7 @@
           </div>
           <div class="text-right">
             <span class="text-sm font-bold ${Number(u.rate) >= 100 ? 'text-green-600' : 'text-blue-700'}">
-              ${u.rate}%
+              ${formatRate(u.rate)}%
             </span>
             <span class="text-xs text-gray-400 ml-1">${Number(u.completed).toLocaleString('ko-KR')}/${Number(u.planned).toLocaleString('ko-KR')}장</span>
           </div>
