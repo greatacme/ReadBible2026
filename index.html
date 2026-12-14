@@ -202,7 +202,7 @@
         sb.rpc('get_stats_v3', { p_group_code: groupCode, p_testament: currentTestament })
       ])
       if (!grp) { location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`); return }
-      document.getElementById('siteSubtitle').textContent = `${grp.group_nm} group`
+      document.getElementById('siteSubtitle').textContent = grp.group_nm
       document.getElementById('chartLoading').classList.add('hidden')
 
       if (error || !data || data.length === 0) {
