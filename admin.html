@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="apple-touch-icon" sizes="180x180" href="favicon_io/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon_io/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon_io/favicon-16x16.png">
+  <link rel="icon" type="image/x-icon" href="favicon_io/favicon.ico">
+  <title>연세대학교회 성경통독 — 관리자 설정</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-100 min-h-screen pb-12">
+
+  <header class="bg-blue-900 text-white px-4 py-3.5 flex items-center justify-between gap-3 shadow-lg sticky top-0 z-10">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="season.html" class="text-blue-300 hover:text-white text-xl leading-none px-1" title="시즌 선택으로 돌아가기">←</a>
+      <h1 class="text-base sm:text-lg font-bold truncate">⚙ 관리자 설정</h1>
+    </div>
+    <a href="season.html" class="text-blue-300 hover:text-white text-xs sm:text-sm whitespace-nowrap">시즌 선택</a>
+  </header>
+
+  <main class="max-w-3xl mx-auto p-4 space-y-4">
+    <!-- 관리자 암호 확인 카드 -->
+    <form id="authCard" accept-charset="UTF-8" onsubmit="return false;"
+      class="bg-white rounded-2xl shadow p-6 max-w-sm mx-auto mt-4 space-y-4">
+      <div>
+        <p class="font-semibold text-gray-800">관리자 암호 확인</p>
+        <p class="text-xs text-gray-500 mt-1">관리자 설정 화면에 진입하려면 관리자 암호를 입력하세요.</p>
+      </div>
+      <div>
+        <label for="adminPassword" class="block text-xs font-semibold text-gray-500 mb-1">암호</label>
+        <input id="adminPassword" type="password" placeholder="196FA" autocomplete="off"
+          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+      </div>
+      <p id="authError" class="text-red-500 text-xs hidden"></p>
+      <button id="authConfirmBtn" type="button" disabled
+        class="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg text-sm transition opacity-50 cursor-not-allowed">
+        확인
+      </button>
+    </form>
+
+    <!-- 관리자 설정 본문 -->
+    <div id="adminContent" class="hidden space-y-4">
+      <!-- 전역 알림 배너 -->
+      <div id="statusBanner" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
+
+      <!-- 탭 네비게이션 -->
+      <div class="bg-white rounded-2xl shadow p-1.5 grid grid-cols-2 gap-1.5">
+        <button id="tabSeasonBtn" type="button"
+          class="py-2.5 px-4 rounded-xl text-sm font-bold transition bg-blue-700 text-white shadow-sm">
+          📅 시즌 관리
+        </button>
+        <button id="tabPlanBtn" type="button"
+          class="py-2.5 px-4 rounded-xl text-sm font-bold transition text-gray-600 hover:bg-slate-100">
+          📖 플랜 관리
+        </button>
+      </div>
+
+      <!-- ==================== 1) 시즌 관리 섹션 ==================== -->
+      <section id="seasonSection" class="space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-gray-800">시즌 목록</h2>
+            <p class="text-xs text-gray-500">시즌을 추가, 수정, 삭제할 수 있습니다.</p>
+          </div>
+          <button id="toggleAddSeasonBtn" type="button"
+            class="bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition whitespace-nowrap">
+            + 시즌 추가
+          </button>
+        </div>
+
+        <!-- 신규 시즌 추가 인라인 폼 -->
+        <form id="addSeasonForm" accept-charset="UTF-8" onsubmit="return false;"
+          class="hidden bg-white rounded-2xl shadow p-5 border border-blue-200 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-blue-900">신규 시즌 추가</h3>
+            <button id="cancelAddSeasonBtn" type="button" class="text-xs text-gray-400 hover:text-gray-600">닫기</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="newSeasonCode" class="block text-xs font-semibold text-gray-600 mb-1">
+                시즌 코드 <span class="text-red-500">*</span>
+              </label>
+              <input id="newSeasonCode" type="text" placeholder="예) S.2027.A"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+              <p class="text-[11px] text-gray-400 mt-1">URL 파라미터(?ministry=)에 사용되는 고유 코드</p>
+            </div>
+            <div>
+              <label for="newSeasonName" class="block text-xs font-semibold text-gray-600 mb-1">
+                시즌명 <span class="text-red-500">*</span>
+              </label>
+              <input id="newSeasonName" type="text" placeholder="예) 2027 연세대학교회 성경통독"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+            </div>
+          </div>
+          <div>
+            <label for="newSeasonDesc" class="block text-xs font-semibold text-gray-600 mb-1">설명 (선택)</label>
+            <input id="newSeasonDesc" type="text" placeholder="예) 연세대학교회 기본"
+              class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+          </div>
+          <p id="addSeasonError" class="text-red-500 text-xs hidden"></p>
+          <div class="flex justify-end gap-2">
+            <button id="cancelAddSeasonBtn2" type="button"
+              class="border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold px-4 py-2 rounded-lg text-sm transition">
+              취소
+            </button>
+            <button id="saveNewSeasonBtn" type="button"
+              class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-5 py-2 rounded-lg text-sm transition">
+              추가
+            </button>
+          </div>
+        </form>
+
+        <!-- 시즌 목록 컨테이너 -->
+        <div id="seasonListContainer" class="space-y-3">
+          <p class="text-gray-400 text-sm text-center py-10">불러오는 중...</p>
+        </div>
+      </section>
+
+      <!-- ==================== 2) 플랜 관리 섹션 ==================== -->
+      <section id="planSection" class="hidden space-y-4">
+        <!-- 신규 플랜 등록 (CSV 업로드) 카드 -->
+        <div class="bg-white rounded-2xl shadow p-5 space-y-4 border border-gray-100">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-gray-800">신규 플랜 등록 (CSV)</h2>
+              <p class="text-xs text-gray-500 mt-0.5">CSV 템플릿에 맞춰 일정을 작성한 뒤 업로드하세요.</p>
+            </div>
+            <button id="downloadTemplateBtn" type="button"
+              class="inline-flex items-center gap-1.5 border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl transition whitespace-nowrap">
+              📥 CSV 템플릿 다운로드
+            </button>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3 text-xs text-gray-600 space-y-1 border border-slate-200">
+            <p class="font-semibold text-gray-700">CSV 형식 안내</p>
+            <p>• 필수 컬럼: <code class="bg-white px-1.5 py-0.5 rounded border text-blue-700">date</code> (YYYY-MM-DD),
+              <code class="bg-white px-1.5 py-0.5 rounded border text-blue-700">book</code> (성경 책 한글명, 예: 창세기),
+              <code class="bg-white px-1.5 py-0.5 rounded border text-blue-700">chapter_no</code> (장 번호)</p>
+            <p>• 선택 컬럼: <code class="bg-white px-1.5 py-0.5 rounded border text-gray-700">sort_order</code> (정렬 순서, 생략 시 행 순서대로 1부터 자동 부여)</p>
+          </div>
+
+          <form id="addPlanForm" accept-charset="UTF-8" onsubmit="return false;" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="newPlanCode" class="block text-xs font-semibold text-gray-600 mb-1">
+                  플랜 코드 <span class="text-red-500">*</span>
+                </label>
+                <input id="newPlanCode" type="text" placeholder="예) P.2027.C"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+              </div>
+              <div>
+                <label for="newPlanName" class="block text-xs font-semibold text-gray-600 mb-1">
+                  플랜명 <span class="text-red-500">*</span>
+                </label>
+                <input id="newPlanName" type="text" placeholder="예) 2027 신약통독"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+              </div>
+            </div>
+
+            <div>
+              <label for="newPlanDesc" class="block text-xs font-semibold text-gray-600 mb-1">설명 (선택)</label>
+              <input id="newPlanDesc" type="text" placeholder="예) 신약 1독 (1/1~6/30)"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+            </div>
+
+            <div>
+              <label for="planCsvFile" class="block text-xs font-semibold text-gray-600 mb-1">
+                일정 CSV 파일 <span class="text-red-500">*</span>
+              </label>
+              <input id="planCsvFile" type="file" accept=".csv,text/csv"
+                class="block w-full text-sm text-gray-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-300 rounded-lg p-1.5 bg-white"/>
+            </div>
+
+            <!-- CSV 검증 결과 / 미리보기 -->
+            <div id="csvPreviewBox" class="hidden rounded-xl border p-3.5 text-xs space-y-2.5"></div>
+
+            <!-- 업로드 진행률 -->
+            <div id="uploadProgressWrap" class="hidden space-y-1.5">
+              <div class="flex justify-between text-xs font-medium text-blue-800">
+                <span id="uploadProgressText">업로드 준비 중...</span>
+                <span id="uploadProgressPct">0%</span>
+              </div>
+              <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                <div id="uploadProgressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-150" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <p id="addPlanError" class="text-red-500 text-xs hidden"></p>
+
+            <div class="flex justify-end gap-2 pt-1">
+              <button id="resetPlanFormBtn" type="button"
+                class="border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold px-4 py-2 rounded-lg text-sm transition">
+                초기화
+              </button>
+              <button id="uploadPlanBtn" type="button" disabled
+                class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-5 py-2 rounded-lg text-sm transition opacity-50 cursor-not-allowed">
+                플랜 등록 및 업로드
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 등록된 플랜 목록 -->
+        <div class="space-y-3">
+          <div>
+            <h2 class="text-base font-bold text-gray-800">등록된 플랜 목록</h2>
+            <p class="text-xs text-gray-500">기본정보 수정, CSV 다운로드/재업로드(스마트 동기화), 개별 일정 수정 및 삭제를 할 수 있습니다.</p>
+          </div>
+          <div id="planListContainer" class="space-y-3">
+            <p class="text-gray-400 text-sm text-center py-10">불러오는 중...</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const { createClient } = supabase
+    const sb = createClient(
+      'https://wwnohpprdjnvdjccednr.supabase.co',
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind3bm9ocHByZGpudmRqY2NlZG5yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM4MTY1NzYsImV4cCI6MjA4OTM5MjU3Nn0.GYpMk0VTi4lSsrWtiqeW5AZ3BulCUv3lg13_VBJeyd4'
+    )
+
+    const PASSWORD = '7183'
+    const ADMIN_AUTH_KEY = 'readbible_admin_auth'
+
+    // 상태 변수
+    let seasonsCache = []
+    let activeGroupCountBySeason = new Map()
+    let editingSeasonCode = null
+    let deletingSeasonCode = null
+
+    let plansCache = []
+    let activePlanPanel = null // { code: string, mode: 'edit-meta' | 'csv-sync' | 'schedule' | 'delete' }
+    let validBookNames = new Set()
+    let orderedBookNames = []
+    let bookTestamentMap = new Map() // name_ko -> 'OT' | 'NT'
+    let parsedCsvRows = []
+    let csvIsValid = false
+    let isUploadingPlan = false
+
+    // CSV 재업로드(스마트 동기화) 상태
+    let syncState = {
+      code: null,
+      diff: null,
+      parseErrors: [],
+      isApplying: false
+    }
+
+    // 개별 일정 보기/수정 상태
+    let scheduleState = {
+      code: null,
+      rows: [],
+      loading: false,
+      filterBook: '',
+      filterDate: '',
+      page: 1,
+      editingRowId: null,
+      deletingRowId: null,
+      showAddRow: false
+    }
+
+    // ── 공통 유틸 ──────────────────────────────────────────────────────────
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+    }
+
+    function showBanner(message, type = 'success') {
+      const el = document.getElementById('statusBanner')
+      el.textContent = message
+      el.className = 'rounded-xl px-4 py-3 text-sm font-medium border ' + (
+        type === 'error'
+          ? 'bg-red-50 text-red-700 border-red-200'
+          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      )
+      el.classList.remove('hidden')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
+    function hideBanner() {
+      document.getElementById('statusBanner').classList.add('hidden')
+    }
+
+    function isValidCode(code) {
+      // 공백 불가, 영문/숫자/한글/기호(.-_) 허용
+      return /^[\p{L}\p{N}._\-]+$/u.test(code)
+    }
+
+    function formatSupabaseError(error, fallback) {
+      if (!error) return fallback
+      const msg = error.message || ''
+      if (error.code === '42501' || /permission denied|row-level security/i.test(msg)) {
+        return `${fallback} (DB 권한 오류: supabase_migration_admin_grants.sql 적용이 필요합니다)`
+      }
+      if (error.code === '23505') {
+        return '이미 동일한 코드가 존재합니다.'
+      }
+      if (error.code === '23503') {
+        return '다른 데이터에서 참조 중이어서 삭제할 수 없습니다.'
+      }
+      return msg ? `${fallback} (${msg})` : fallback
+    }
+
+    // ── 관리자 암호 확인 ───────────────────────────────────────────────────
+    function setAuthConfirmEnabled(enabled) {
+      const btn = document.getElementById('authConfirmBtn')
+      btn.disabled = !enabled
+      btn.classList.toggle('opacity-50', !enabled)
+      btn.classList.toggle('cursor-not-allowed', !enabled)
+    }
+
+    function checkAdminPassword() {
+      document.getElementById('authError').classList.add('hidden')
+      setAuthConfirmEnabled(document.getElementById('adminPassword').value === PASSWORD)
+    }
+
+    function unlockAdmin() {
+      sessionStorage.setItem(ADMIN_AUTH_KEY, '1')
+      document.getElementById('authCard').classList.add('hidden')
+      document.getElementById('adminContent').classList.remove('hidden')
+      initAdminData()
+    }
+
+    function verifyAdminPassword() {
+      const password = document.getElementById('adminPassword').value
+      const errEl = document.getElementById('authError')
+      errEl.classList.add('hidden')
+
+      if (password !== PASSWORD) {
+        errEl.textContent = '암호가 일치하지 않습니다.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      unlockAdmin()
+    }
+
+    document.getElementById('adminPassword').addEventListener('input', checkAdminPassword)
+    document.getElementById('adminPassword').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        verifyAdminPassword()
+      }
+    })
+    document.getElementById('authConfirmBtn').onclick = verifyAdminPassword
+
+    // ── 탭 전환 ────────────────────────────────────────────────────────────
+    function switchTab(tab) {
+      hideBanner()
+      const isSeason = tab === 'season'
+      document.getElementById('seasonSection').classList.toggle('hidden', !isSeason)
+      document.getElementById('planSection').classList.toggle('hidden', isSeason)
+
+      const seasonBtn = document.getElementById('tabSeasonBtn')
+      const planBtn = document.getElementById('tabPlanBtn')
+      if (isSeason) {
+        seasonBtn.className = 'py-2.5 px-4 rounded-xl text-sm font-bold transition bg-blue-700 text-white shadow-sm'
+        planBtn.className = 'py-2.5 px-4 rounded-xl text-sm font-bold transition text-gray-600 hover:bg-slate-100'
+      } else {
+        planBtn.className = 'py-2.5 px-4 rounded-xl text-sm font-bold transition bg-blue-700 text-white shadow-sm'
+        seasonBtn.className = 'py-2.5 px-4 rounded-xl text-sm font-bold transition text-gray-600 hover:bg-slate-100'
+      }
+    }
+
+    document.getElementById('tabSeasonBtn').onclick = () => switchTab('season')
+    document.getElementById('tabPlanBtn').onclick = () => switchTab('plan')
+
+    // ── 초기 데이터 로드 ───────────────────────────────────────────────────
+    async function initAdminData() {
+      await loadBooks()
+      await Promise.all([loadSeasons(), loadPlans()])
+    }
+
+    async function loadBooks() {
+      const { data, error } = await sb.from('book')
+        .select('book_id, name_ko, testament')
+        .order('book_id', { ascending: true })
+      if (!error && Array.isArray(data)) {
+        orderedBookNames = []
+        bookTestamentMap = new Map()
+        for (const b of data) {
+          const name = (b.name_ko || '').trim()
+          if (!name) continue
+          orderedBookNames.push(name)
+          const t = (b.testament || '').trim().toUpperCase()
+          if (t === 'OT' || t === 'NT') bookTestamentMap.set(name, t)
+        }
+        validBookNames = new Set(orderedBookNames)
+      }
+    }
+
+    function countTestaments(rows) {
+      let ot = 0
+      let nt = 0
+      for (const r of rows) {
+        const t = bookTestamentMap.get((r.book || '').trim())
+        if (t === 'OT') ot++
+        else if (t === 'NT') nt++
+      }
+      return { total: rows.length, ot, nt }
+    }
+
+    // ==================== 1) 시즌 관리 ====================
+    async function loadSeasons() {
+      const container = document.getElementById('seasonListContainer')
+      const [seasonsRes, groupsRes] = await Promise.all([
+        sb.from('COMM_CODE')
+          .select('code_cd, code_nm, description')
+          .eq('code_group', 'ministry'),
+        sb.from('groups')
+          .select('ministry_cd')
+          .eq('use_yn', 'Y')
+      ])
+
+      if (seasonsRes.error) {
+        container.innerHTML = '<p class="text-red-500 text-sm text-center py-8">시즌 목록을 불러오지 못했습니다.</p>'
+        return
+      }
+
+      activeGroupCountBySeason = new Map()
+      for (const g of (groupsRes.data || [])) {
+        const key = String(g.ministry_cd ?? '')
+        activeGroupCountBySeason.set(key, (activeGroupCountBySeason.get(key) || 0) + 1)
+      }
+
+      seasonsCache = (seasonsRes.data || []).sort((a, b) =>
+        (a.code_cd || '').localeCompare(b.code_cd || '', 'ko', { numeric: true })
+      )
+
+      renderSeasons()
+    }
+
+    function renderSeasons() {
+      const container = document.getElementById('seasonListContainer')
+      if (seasonsCache.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl shadow p-8 text-center text-gray-400 text-sm">등록된 시즌이 없습니다.</div>'
+        return
+      }
+
+      container.innerHTML = ''
+      for (const s of seasonsCache) {
+        const card = document.createElement('div')
+        card.className = 'bg-white rounded-2xl shadow p-4 sm:p-5 border border-gray-100 space-y-3'
+        const activeCount = activeGroupCountBySeason.get(String(s.code_cd)) || 0
+
+        if (editingSeasonCode === s.code_cd) {
+          card.classList.add('border-blue-300', 'ring-1', 'ring-blue-200')
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">${escapeHtml(s.code_cd)}</span>
+                <span class="text-xs text-gray-400">시즌 수정 (코드는 변경 불가)</span>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">시즌명 <span class="text-red-500">*</span></label>
+                <input type="text" data-edit-name value="${escapeHtml(s.code_nm || '')}"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">설명 (선택)</label>
+                <input type="text" data-edit-desc value="${escapeHtml(s.description || '')}"
+                  class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+              </div>
+              <p data-edit-error class="text-red-500 text-xs hidden"></p>
+              <div class="flex justify-end gap-2 pt-1">
+                <button type="button" data-edit-cancel
+                  class="border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold px-3.5 py-1.5 rounded-lg text-xs sm:text-sm transition">
+                  취소
+                </button>
+                <button type="button" data-edit-save
+                  class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-4 py-1.5 rounded-lg text-xs sm:text-sm transition">
+                  저장
+                </button>
+              </div>
+            </div>
+          `
+
+          const nameInput = card.querySelector('[data-edit-name]')
+          const descInput = card.querySelector('[data-edit-desc]')
+          const errEl = card.querySelector('[data-edit-error]')
+          const saveBtn = card.querySelector('[data-edit-save]')
+
+          card.querySelector('[data-edit-cancel]').onclick = () => {
+            editingSeasonCode = null
+            renderSeasons()
+          }
+
+          saveBtn.onclick = async () => {
+            const newName = nameInput.value.trim()
+            const newDesc = descInput.value.trim()
+            errEl.classList.add('hidden')
+            if (!newName) {
+              errEl.textContent = '시즌명을 입력해주세요.'
+              errEl.classList.remove('hidden')
+              return
+            }
+
+            saveBtn.disabled = true
+            saveBtn.textContent = '저장 중...'
+            const { error } = await sb.from('COMM_CODE')
+              .update({ code_nm: newName, description: newDesc || null })
+              .eq('code_group', 'ministry')
+              .eq('code_cd', s.code_cd)
+
+            if (error) {
+              errEl.textContent = formatSupabaseError(error, '시즌 수정 중 오류가 발생했습니다.')
+              errEl.classList.remove('hidden')
+              saveBtn.disabled = false
+              saveBtn.textContent = '저장'
+              return
+            }
+
+            editingSeasonCode = null
+            showBanner(`'${newName}' 시즌이 수정되었습니다.`)
+            await loadSeasons()
+          }
+        } else {
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-gray-800 text-sm sm:text-base break-words">${escapeHtml(s.code_nm || s.code_cd)}</span>
+                  <span class="text-[11px] font-mono bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-md">${escapeHtml(s.code_cd)}</span>
+                  <span class="text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md font-medium">활성 그룹 ${activeCount}개</span>
+                </div>
+                ${s.description ? `<p class="text-xs text-gray-500 mt-1 break-words">${escapeHtml(s.description)}</p>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <button type="button" data-btn-edit
+                  class="border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                  수정
+                </button>
+                <button type="button" data-btn-delete
+                  class="border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                  삭제
+                </button>
+              </div>
+            </div>
+            <p data-card-error class="text-red-500 text-xs hidden"></p>
+          `
+
+          const cardErrEl = card.querySelector('[data-card-error]')
+
+          card.querySelector('[data-btn-edit]').onclick = () => {
+            hideBanner()
+            deletingSeasonCode = null
+            editingSeasonCode = s.code_cd
+            renderSeasons()
+          }
+
+          card.querySelector('[data-btn-delete]').onclick = async () => {
+            hideBanner()
+            cardErrEl.classList.add('hidden')
+            // 최신 활성 그룹 수 재확인
+            const { count, error } = await sb.from('groups')
+              .select('group_code', { count: 'exact', head: true })
+              .eq('ministry_cd', s.code_cd)
+              .eq('use_yn', 'Y')
+
+            if (error) {
+              cardErrEl.textContent = '연결된 그룹 확인 중 오류가 발생했습니다.'
+              cardErrEl.classList.remove('hidden')
+              return
+            }
+            if ((count || 0) > 0) {
+              cardErrEl.textContent = `이 시즌에 활성 그룹이 ${count}개 있어 삭제할 수 없습니다. 그룹을 먼저 삭제해주세요.`
+              cardErrEl.classList.remove('hidden')
+              return
+            }
+
+            editingSeasonCode = null
+            deletingSeasonCode = s.code_cd
+            renderSeasons()
+          }
+
+          if (deletingSeasonCode === s.code_cd) {
+            const confirmBox = document.createElement('div')
+            confirmBox.className = 'bg-red-50 border border-red-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2'
+            confirmBox.innerHTML = `
+              <p class="text-xs text-red-700 font-medium">
+                '${escapeHtml(s.code_nm || s.code_cd)}' (${escapeHtml(s.code_cd)}) 시즌을 삭제하시겠습니까?
+              </p>
+              <div class="flex items-center gap-1.5 ml-auto">
+                <button type="button" data-del-cancel
+                  class="bg-white border border-gray-300 text-gray-600 hover:bg-gray-50 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                  취소
+                </button>
+                <button type="button" data-del-confirm
+                  class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                  삭제 확인
+                </button>
+              </div>
+            `
+            confirmBox.querySelector('[data-del-cancel]').onclick = () => {
+              deletingSeasonCode = null
+              renderSeasons()
+            }
+            const confirmBtn = confirmBox.querySelector('[data-del-confirm]')
+            confirmBtn.onclick = async () => {
+              confirmBtn.disabled = true
+              confirmBtn.textContent = '삭제 중...'
+              const { error } = await sb.from('COMM_CODE')
+                .delete()
+                .eq('code_group', 'ministry')
+                .eq('code_cd', s.code_cd)
+
+              if (error) {
+                deletingSeasonCode = null
+                showBanner(formatSupabaseError(error, '시즌 삭제 중 오류가 발생했습니다.'), 'error')
+                renderSeasons()
+                return
+              }
+
+              deletingSeasonCode = null
+              showBanner(`'${s.code_nm || s.code_cd}' 시즌이 삭제되었습니다.`)
+              await loadSeasons()
+            }
+            card.appendChild(confirmBox)
+          }
+        }
+
+        container.appendChild(card)
+      }
+    }
+
+    // 신규 시즌 추가 폼 제어
+    function closeAddSeasonForm() {
+      document.getElementById('addSeasonForm').classList.add('hidden')
+      document.getElementById('newSeasonCode').value = ''
+      document.getElementById('newSeasonName').value = ''
+      document.getElementById('newSeasonDesc').value = ''
+      document.getElementById('addSeasonError').classList.add('hidden')
+    }
+
+    document.getElementById('toggleAddSeasonBtn').onclick = () => {
+      hideBanner()
+      const form = document.getElementById('addSeasonForm')
+      if (form.classList.contains('hidden')) {
+        form.classList.remove('hidden')
+        document.getElementById('newSeasonCode').focus()
+      } else {
+        closeAddSeasonForm()
+      }
+    }
+    document.getElementById('cancelAddSeasonBtn').onclick = closeAddSeasonForm
+    document.getElementById('cancelAddSeasonBtn2').onclick = closeAddSeasonForm
+
+    document.getElementById('saveNewSeasonBtn').onclick = async () => {
+      const code = document.getElementById('newSeasonCode').value.trim()
+      const name = document.getElementById('newSeasonName').value.trim()
+      const desc = document.getElementById('newSeasonDesc').value.trim()
+      const errEl = document.getElementById('addSeasonError')
+      const btn = document.getElementById('saveNewSeasonBtn')
+      errEl.classList.add('hidden')
+
+      if (!code) {
+        errEl.textContent = '시즌 코드를 입력해주세요.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      if (!isValidCode(code)) {
+        errEl.textContent = '시즌 코드는 공백 없이 영문, 숫자, 한글, 기호(._-)만 사용할 수 있습니다.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      if (!name) {
+        errEl.textContent = '시즌명을 입력해주세요.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      if (seasonsCache.some(s => s.code_cd === code)) {
+        errEl.textContent = `이미 존재하는 시즌 코드입니다: ${code}`
+        errEl.classList.remove('hidden')
+        return
+      }
+
+      btn.disabled = true
+      btn.textContent = '추가 중...'
+
+      const { error } = await sb.from('COMM_CODE').insert({
+        code_group: 'ministry',
+        code_cd: code,
+        code_nm: name,
+        description: desc || null
+      })
+
+      btn.disabled = false
+      btn.textContent = '추가'
+
+      if (error) {
+        errEl.textContent = formatSupabaseError(error, '시즌 추가 중 오류가 발생했습니다.')
+        errEl.classList.remove('hidden')
+        return
+      }
+
+      closeAddSeasonForm()
+      showBanner(`'${name}' (${code}) 시즌이 추가되었습니다.`)
+      await loadSeasons()
+    }
+
+    // ==================== 2) 플랜 관리 (CSV 템플릿 / 업로드 / 삭제) ====================
+    function downloadCsvTemplate() {
+      const rows = [
+        ['date', 'book', 'chapter_no', 'sort_order'],
+        ['2027-01-01', '창세기', '1', '1'],
+        ['2027-01-01', '창세기', '2', '2'],
+        ['2027-01-01', '창세기', '3', '3'],
+        ['2027-01-02', '창세기', '4', '4'],
+        ['2027-01-02', '창세기', '5', '5']
+      ]
+      const csvContent = '\uFEFF' + rows.map(r => r.join(',')).join('\r\n') + '\r\n'
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'plan_template.csv'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    }
+
+    document.getElementById('downloadTemplateBtn').onclick = downloadCsvTemplate
+
+    function parseCsvLine(line) {
+      const cells = []
+      let current = ''
+      let inQuotes = false
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i]
+        if (inQuotes) {
+          if (ch === '"') {
+            if (line[i + 1] === '"') {
+              current += '"'
+              i++
+            } else {
+              inQuotes = false
+            }
+          } else {
+            current += ch
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true
+          } else if (ch === ',') {
+            cells.push(current.trim())
+            current = ''
+          } else {
+            current += ch
+          }
+        }
+      }
+      cells.push(current.trim())
+      return cells
+    }
+
+    function isValidIsoDate(str) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) return false
+      const [y, m, d] = str.split('-').map(Number)
+      const dt = new Date(Date.UTC(y, m - 1, d))
+      return dt.getUTCFullYear() === y && (dt.getUTCMonth() + 1) === m && dt.getUTCDate() === d
+    }
+
+    function normalizeDateToIso(raw) {
+      let s = String(raw ?? '').trim()
+      const eqMatch = /^="(.+)"$/.exec(s)
+      if (eqMatch) s = eqMatch[1].trim()
+
+      // 1. YYYY-MM-DD (DB 표준 형식)
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        return isValidIsoDate(s) ? { iso: s, converted: false } : null
+      }
+
+      // 2. YYYY-M-D / YYYY/M/D / YYYY.M.D / YYYY. M. D.
+      const ymd = /^(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})\.?$/.exec(s)
+      if (ymd) {
+        const iso = `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`
+        return isValidIsoDate(iso) ? { iso, converted: true } : null
+      }
+
+      // 3. MM,DD,YYYY / MM/DD/YYYY / MM-DD-YYYY (엑셀/Calc 저장 시 로캘 변환 대응)
+      const mdy = /^(\d{1,2})\s*[,/-]\s*(\d{1,2})\s*[,/-]\s*(\d{4})$/.exec(s)
+      if (mdy) {
+        const iso = `${mdy[3]}-${mdy[1].padStart(2, '0')}-${mdy[2].padStart(2, '0')}`
+        return isValidIsoDate(iso) ? { iso, converted: true } : null
+      }
+
+      return null
+    }
+
+    function updateUploadButtonState() {
+      const btn = document.getElementById('uploadPlanBtn')
+      const code = document.getElementById('newPlanCode').value.trim()
+      const name = document.getElementById('newPlanName').value.trim()
+      const enabled = !isUploadingPlan && Boolean(code && name && csvIsValid && parsedCsvRows.length > 0)
+      btn.disabled = !enabled
+      btn.classList.toggle('opacity-50', !enabled)
+      btn.classList.toggle('cursor-not-allowed', !enabled)
+    }
+
+    document.getElementById('newPlanCode').addEventListener('input', updateUploadButtonState)
+    document.getElementById('newPlanName').addEventListener('input', updateUploadButtonState)
+
+    function parseAndValidatePlanCsv(text) {
+      const clean = text.replace(/^\uFEFF/, '')
+      const rawLines = clean.split(/\r?\n/)
+      const nonEmptyLines = []
+      for (let i = 0; i < rawLines.length; i++) {
+        if (rawLines[i].trim() !== '') {
+          nonEmptyLines.push({ lineNo: i + 1, text: rawLines[i] })
+        }
+      }
+
+      if (nonEmptyLines.length < 2) {
+        return { rows: [], errors: ['헤더와 최소 1개 이상의 데이터 행이 필요합니다.'] }
+      }
+
+      const headerCells = parseCsvLine(nonEmptyLines[0].text).map(h => h.toLowerCase())
+      const dateIdx = headerCells.indexOf('date')
+      const bookIdx = headerCells.indexOf('book')
+      const chapterIdx = headerCells.indexOf('chapter_no')
+      const sortIdx = headerCells.indexOf('sort_order')
+
+      const missing = []
+      if (dateIdx === -1) missing.push('date')
+      if (bookIdx === -1) missing.push('book')
+      if (chapterIdx === -1) missing.push('chapter_no')
+      if (missing.length > 0) {
+        return { rows: [], errors: [`필수 헤더 컬럼이 누락되었습니다: ${missing.join(', ')}`] }
+      }
+
+      const rows = []
+      const errors = []
+      let convertedDateCount = 0
+
+      for (let i = 1; i < nonEmptyLines.length; i++) {
+        const { lineNo, text: lineText } = nonEmptyLines[i]
+        const cells = parseCsvLine(lineText)
+
+        const rawDateVal = (cells[dateIdx] || '').trim()
+        const bookVal = (cells[bookIdx] || '').trim()
+        const chapterRaw = (cells[chapterIdx] || '').trim()
+        const sortRaw = sortIdx !== -1 ? (cells[sortIdx] || '').trim() : ''
+
+        const parsedDate = normalizeDateToIso(rawDateVal)
+        if (!parsedDate) {
+          errors.push(`${lineNo}행: 날짜 형식이 올바르지 않습니다 ('${rawDateVal}', YYYY-MM-DD 필요)`)
+          continue
+        }
+        const dateVal = parsedDate.iso
+        if (parsedDate.converted) convertedDateCount++
+        if (!bookVal) {
+          errors.push(`${lineNo}행: 성경 책 이름(book)이 비어 있습니다.`)
+          continue
+        }
+        if (validBookNames.size > 0 && !validBookNames.has(bookVal)) {
+          errors.push(`${lineNo}행: DB에 등록되지 않은 성경 책 이름입니다 ('${bookVal}')`)
+          continue
+        }
+
+        const chapterNo = Number(chapterRaw)
+        if (!Number.isInteger(chapterNo) || chapterNo < 1) {
+          errors.push(`${lineNo}행: 장 번호(chapter_no)는 1 이상의 정수여야 합니다 ('${chapterRaw}')`)
+          continue
+        }
+
+        let sortOrder = rows.length + 1
+        if (sortRaw !== '') {
+          const parsedSort = Number(sortRaw)
+          if (!Number.isInteger(parsedSort) || parsedSort < 1) {
+            errors.push(`${lineNo}행: 정렬 순서(sort_order)는 1 이상의 정수여야 합니다 ('${sortRaw}')`)
+            continue
+          }
+          sortOrder = parsedSort
+        }
+
+        rows.push({
+          date: dateVal,
+          book: bookVal,
+          chapter_no: chapterNo,
+          sort_order: sortOrder
+        })
+      }
+
+      return { rows, errors, convertedDateCount }
+    }
+
+    function renderCsvPreview(rows, errors) {
+      const box = document.getElementById('csvPreviewBox')
+      box.classList.remove('hidden')
+
+      if (errors.length > 0) {
+        box.className = 'rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs space-y-2'
+        const shown = errors.slice(0, 10)
+        const more = errors.length > 10 ? `<p class="text-red-500 font-medium">...외 ${errors.length - 10}건의 오류가 더 있습니다.</p>` : ''
+        box.innerHTML = `
+          <p class="font-bold text-red-700">CSV 검증 오류 (${errors.length}건)</p>
+          <ul class="list-disc pl-4 space-y-0.5 text-red-600">
+            ${shown.map(e => `<li>${escapeHtml(e)}</li>`).join('')}
+          </ul>
+          ${more}
+        `
+        return
+      }
+
+      const dates = rows.map(r => r.date).sort()
+      const minDate = dates[0]
+      const maxDate = dates[dates.length - 1]
+      const bookCount = new Set(rows.map(r => r.book)).size
+      const { ot, nt } = countTestaments(rows)
+      const previewRows = rows.slice(0, 5)
+
+      box.className = 'rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs space-y-2.5'
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-emerald-800 font-semibold">
+          <span>✅ 검증 통과</span>
+          <span>총 ${rows.length.toLocaleString()}장 (구약 ${ot.toLocaleString()}장 · 신약 ${nt.toLocaleString()}장)</span>
+          <span>기간: ${escapeHtml(minDate)} ~ ${escapeHtml(maxDate)}</span>
+          <span>성경 ${bookCount}권</span>
+        </div>
+        <div class="overflow-x-auto bg-white rounded-lg border border-emerald-200">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 text-gray-500 border-b">
+              <tr>
+                <th class="px-2.5 py-1.5">sort_order</th>
+                <th class="px-2.5 py-1.5">date</th>
+                <th class="px-2.5 py-1.5">book</th>
+                <th class="px-2.5 py-1.5">chapter_no</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100 text-gray-700">
+              ${previewRows.map(r => `
+                <tr>
+                  <td class="px-2.5 py-1">${r.sort_order}</td>
+                  <td class="px-2.5 py-1 font-mono">${escapeHtml(r.date)}</td>
+                  <td class="px-2.5 py-1">${escapeHtml(r.book)}</td>
+                  <td class="px-2.5 py-1">${r.chapter_no}장</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          ${rows.length > 5 ? `<p class="text-[11px] text-gray-400 px-2.5 py-1 border-t">상위 5행 미리보기 (총 ${rows.length.toLocaleString()}행)</p>` : ''}
+        </div>
+      `
+    }
+
+    document.getElementById('planCsvFile').addEventListener('change', async e => {
+      document.getElementById('addPlanError').classList.add('hidden')
+      const file = e.target.files?.[0]
+      if (!file) {
+        parsedCsvRows = []
+        csvIsValid = false
+        document.getElementById('csvPreviewBox').classList.add('hidden')
+        updateUploadButtonState()
+        return
+      }
+
+      const text = await file.text()
+      const { rows, errors } = parseAndValidatePlanCsv(text)
+      parsedCsvRows = errors.length === 0 ? rows : []
+      csvIsValid = errors.length === 0 && rows.length > 0
+      renderCsvPreview(rows, errors)
+      updateUploadButtonState()
+    })
+
+    function resetPlanForm() {
+      document.getElementById('newPlanCode').value = ''
+      document.getElementById('newPlanName').value = ''
+      document.getElementById('newPlanDesc').value = ''
+      document.getElementById('planCsvFile').value = ''
+      document.getElementById('csvPreviewBox').classList.add('hidden')
+      document.getElementById('uploadProgressWrap').classList.add('hidden')
+      document.getElementById('addPlanError').classList.add('hidden')
+      parsedCsvRows = []
+      csvIsValid = false
+      updateUploadButtonState()
+    }
+
+    document.getElementById('resetPlanFormBtn').onclick = resetPlanForm
+
+    document.getElementById('uploadPlanBtn').onclick = async () => {
+      hideBanner()
+      const code = document.getElementById('newPlanCode').value.trim()
+      const name = document.getElementById('newPlanName').value.trim()
+      const desc = document.getElementById('newPlanDesc').value.trim()
+      const errEl = document.getElementById('addPlanError')
+      errEl.classList.add('hidden')
+
+      if (!code) {
+        errEl.textContent = '플랜 코드를 입력해주세요.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      if (!isValidCode(code)) {
+        errEl.textContent = '플랜 코드는 공백 없이 영문, 숫자, 한글, 기호(._-)만 사용할 수 있습니다.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      if (!name) {
+        errEl.textContent = '플랜명을 입력해주세요.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      if (!csvIsValid || parsedCsvRows.length === 0) {
+        errEl.textContent = '유효한 CSV 파일을 선택해주세요.'
+        errEl.classList.remove('hidden')
+        return
+      }
+      if (plansCache.some(p => p.code_cd === code)) {
+        errEl.textContent = `이미 존재하는 플랜 코드입니다: ${code}`
+        errEl.classList.remove('hidden')
+        return
+      }
+
+      isUploadingPlan = true
+      updateUploadButtonState()
+
+      const progressWrap = document.getElementById('uploadProgressWrap')
+      const progressText = document.getElementById('uploadProgressText')
+      const progressPct = document.getElementById('uploadProgressPct')
+      const progressBar = document.getElementById('uploadProgressBar')
+      progressWrap.classList.remove('hidden')
+      progressText.textContent = '플랜 코드 등록 중...'
+      progressPct.textContent = '0%'
+      progressBar.style.width = '0%'
+
+      // 1. COMM_CODE에 플랜 등록
+      const { error: codeErr } = await sb.from('COMM_CODE').insert({
+        code_group: 'plan',
+        code_cd: code,
+        code_nm: name,
+        description: desc || null
+      })
+
+      if (codeErr) {
+        isUploadingPlan = false
+        progressWrap.classList.add('hidden')
+        errEl.textContent = formatSupabaseError(codeErr, '플랜 코드 등록 중 오류가 발생했습니다.')
+        errEl.classList.remove('hidden')
+        updateUploadButtonState()
+        return
+      }
+
+      // 2. plans 테이블에 300건씩 배치 삽입
+      const BATCH_SIZE = 300
+      const total = parsedCsvRows.length
+      let inserted = 0
+
+      try {
+        for (let i = 0; i < total; i += BATCH_SIZE) {
+          const chunk = parsedCsvRows.slice(i, i + BATCH_SIZE).map(r => ({
+            date: r.date,
+            book: r.book,
+            chapter_no: r.chapter_no,
+            sort_order: r.sort_order,
+            plan_set_cd: code
+          }))
+
+          const { error: insertErr } = await sb.from('plans').insert(chunk)
+          if (insertErr) throw insertErr
+
+          inserted += chunk.length
+          const pct = Math.round((inserted / total) * 100)
+          progressText.textContent = `일정 업로드 중... (${inserted.toLocaleString()} / ${total.toLocaleString()}장)`
+          progressPct.textContent = `${pct}%`
+          progressBar.style.width = `${pct}%`
+        }
+      } catch (uploadErr) {
+        // 롤백: 삽입된 plans 및 COMM_CODE 정리
+        await sb.from('plans').delete().eq('plan_set_cd', code)
+        await sb.from('COMM_CODE').delete().eq('code_group', 'plan').eq('code_cd', code)
+
+        isUploadingPlan = false
+        progressWrap.classList.add('hidden')
+        errEl.textContent = formatSupabaseError(uploadErr, '플랜 일정 업로드 중 오류가 발생하여 롤백되었습니다.')
+        errEl.classList.remove('hidden')
+        updateUploadButtonState()
+        return
+      }
+
+      const { ot, nt } = countTestaments(parsedCsvRows)
+      isUploadingPlan = false
+      resetPlanForm()
+      showBanner(`'${name}' (${code}) 플랜이 등록되었습니다. (총 ${total.toLocaleString()}장 · 구약 ${ot.toLocaleString()}장 / 신약 ${nt.toLocaleString()}장)`)
+      await loadPlans()
+    }
+
+    // ── 등록된 플랜 목록 조회, 수정, CSV 동기화, 일정 편집, 삭제 ───────────
+    async function fetchAllPlanRows(planSetCd) {
+      const all = []
+      const PAGE = 1000
+      let from = 0
+      while (true) {
+        const { data, error } = await sb.from('plans')
+          .select('id, date, book, chapter_no, sort_order')
+          .eq('plan_set_cd', planSetCd)
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, from + PAGE - 1)
+        if (error) throw error
+        if (!data || data.length === 0) break
+        all.push(...data)
+        if (data.length < PAGE) break
+        from += PAGE
+      }
+      return all
+    }
+
+    async function findPlanIdsWithRecords(planIds) {
+      const used = new Set()
+      const CHUNK = 200
+      for (let i = 0; i < planIds.length; i += CHUNK) {
+        const slice = planIds.slice(i, i + CHUNK)
+        const { data, error } = await sb.from('records')
+          .select('plan_id')
+          .in('plan_id', slice)
+        if (error) throw error
+        for (const r of (data || [])) used.add(r.plan_id)
+      }
+      return used
+    }
+
+    function computePlanDiff(existingRows, incomingRows, usedPlanIds) {
+      const existingByKey = new Map()
+      for (const row of existingRows) {
+        const key = `${row.book}::${row.chapter_no}`
+        if (!existingByKey.has(key)) existingByKey.set(key, [])
+        existingByKey.get(key).push(row)
+      }
+
+      const incomingByKey = new Map()
+      for (const row of incomingRows) {
+        const key = `${row.book}::${row.chapter_no}`
+        if (!incomingByKey.has(key)) incomingByKey.set(key, [])
+        incomingByKey.get(key).push(row)
+      }
+
+      const updates = []
+      const inserts = []
+      const deletes = []
+      const blockedDeletes = []
+      let unchangedCount = 0
+
+      const allKeys = new Set([...existingByKey.keys(), ...incomingByKey.keys()])
+      for (const key of allKeys) {
+        const exList = existingByKey.get(key) || []
+        const inList = incomingByKey.get(key) || []
+        const pairLen = Math.min(exList.length, inList.length)
+
+        for (let i = 0; i < pairLen; i++) {
+          const ex = exList[i]
+          const inc = inList[i]
+          if (ex.date !== inc.date || ex.sort_order !== inc.sort_order) {
+            updates.push({
+              id: ex.id,
+              book: ex.book,
+              chapter_no: ex.chapter_no,
+              oldDate: ex.date,
+              newDate: inc.date,
+              oldSort: ex.sort_order,
+              newSort: inc.sort_order
+            })
+          } else {
+            unchangedCount++
+          }
+        }
+
+        for (let i = pairLen; i < inList.length; i++) {
+          inserts.push(inList[i])
+        }
+
+        for (let i = pairLen; i < exList.length; i++) {
+          const ex = exList[i]
+          if (usedPlanIds.has(ex.id)) {
+            blockedDeletes.push(ex)
+          } else {
+            deletes.push(ex)
+          }
+        }
+      }
+
+      updates.sort((a, b) => a.newSort - b.newSort)
+      inserts.sort((a, b) => a.sort_order - b.sort_order)
+      deletes.sort((a, b) => a.sort_order - b.sort_order)
+      blockedDeletes.sort((a, b) => a.sort_order - b.sort_order)
+
+      return { updates, inserts, deletes, blockedDeletes, unchangedCount }
+    }
+
+    async function exportPlanCsv(planCode) {
+      hideBanner()
+      try {
+        const rows = await fetchAllPlanRows(planCode)
+        const lines = [['date', 'book', 'chapter_no', 'sort_order']]
+        for (const r of rows) {
+          lines.push([r.date, r.book, String(r.chapter_no), String(r.sort_order)])
+        }
+        const csvContent = '\uFEFF' + lines.map(r => r.join(',')).join('\r\n') + '\r\n'
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `plan_${planCode}.csv`
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        URL.revokeObjectURL(url)
+      } catch (err) {
+        showBanner(formatSupabaseError(err, 'CSV 다운로드 중 오류가 발생했습니다.'), 'error')
+      }
+    }
+
+    async function loadPlans() {
+      const container = document.getElementById('planListContainer')
+      const [planCodesRes, groupsRes] = await Promise.all([
+        sb.from('COMM_CODE')
+          .select('code_cd, code_nm, description')
+          .eq('code_group', 'plan'),
+        sb.from('groups')
+          .select('plan_set_cd, group_nm')
+          .eq('use_yn', 'Y')
+      ])
+
+      if (planCodesRes.error) {
+        container.innerHTML = '<p class="text-red-500 text-sm text-center py-8">플랜 목록을 불러오지 못했습니다.</p>'
+        return
+      }
+
+      const activeGroupsByPlan = new Map()
+      for (const g of (groupsRes.data || [])) {
+        const key = String(g.plan_set_cd ?? '')
+        if (!activeGroupsByPlan.has(key)) activeGroupsByPlan.set(key, [])
+        activeGroupsByPlan.get(key).push(g.group_nm)
+      }
+
+      const sorted = (planCodesRes.data || []).sort((a, b) =>
+        (a.code_cd || '').localeCompare(b.code_cd || '', 'ko', { numeric: true })
+      )
+
+      // 각 플랜의 총 장 수 및 구약/신약 장 수 집계 (페이지네이션으로 1,000건 제한 회피)
+      const statsByPlan = new Map()
+      const PAGE = 1000
+      let from = 0
+      while (true) {
+        const { data: planRows, error: rowsErr } = await sb.from('plans')
+          .select('plan_set_cd, book')
+          .order('id', { ascending: true })
+          .range(from, from + PAGE - 1)
+        if (rowsErr || !planRows || planRows.length === 0) break
+        for (const r of planRows) {
+          const key = String(r.plan_set_cd ?? '')
+          if (!statsByPlan.has(key)) statsByPlan.set(key, { total: 0, ot: 0, nt: 0 })
+          const st = statsByPlan.get(key)
+          st.total++
+          const t = bookTestamentMap.get((r.book || '').trim())
+          if (t === 'OT') st.ot++
+          else if (t === 'NT') st.nt++
+        }
+        if (planRows.length < PAGE) break
+        from += PAGE
+      }
+
+      const enriched = sorted.map(p => {
+        const st = statsByPlan.get(String(p.code_cd)) || { total: 0, ot: 0, nt: 0 }
+        return {
+          ...p,
+          chapterCount: st.total,
+          otCount: st.ot,
+          ntCount: st.nt,
+          activeGroups: activeGroupsByPlan.get(String(p.code_cd)) || []
+        }
+      })
+
+      plansCache = enriched
+      renderPlans()
+    }
+
+    function openPlanPanel(code, mode) {
+      hideBanner()
+      if (activePlanPanel && activePlanPanel.code === code && activePlanPanel.mode === mode) {
+        activePlanPanel = null
+        renderPlans()
+        return
+      }
+      activePlanPanel = { code, mode }
+      if (mode === 'csv-sync') {
+        syncState = { code, diff: null, parseErrors: [], isApplying: false }
+      }
+      if (mode === 'schedule') {
+        scheduleState = {
+          code,
+          rows: [],
+          loading: true,
+          filterBook: '',
+          filterDate: '',
+          page: 1,
+          editingRowId: null,
+          deletingRowId: null,
+          showAddRow: false
+        }
+        renderPlans()
+        loadScheduleRows(code)
+        return
+      }
+      renderPlans()
+    }
+
+    async function loadScheduleRows(code) {
+      try {
+        const rows = await fetchAllPlanRows(code)
+        if (scheduleState.code !== code) return
+        scheduleState.rows = rows
+        scheduleState.loading = false
+        renderPlans()
+      } catch (err) {
+        if (scheduleState.code !== code) return
+        scheduleState.loading = false
+        showBanner(formatSupabaseError(err, '플랜 일정을 불러오지 못했습니다.'), 'error')
+        renderPlans()
+      }
+    }
+
+    function buildBookSelectOptions(selectedBook, includeAll = false) {
+      const opts = []
+      if (includeAll) opts.push('<option value="">전체 성경</option>')
+      for (const name of orderedBookNames) {
+        const sel = name === selectedBook ? ' selected' : ''
+        opts.push(`<option value="${escapeHtml(name)}"${sel}>${escapeHtml(name)}</option>`)
+      }
+      return opts.join('')
+    }
+
+    function renderPlanMetaEditPanel(p) {
+      const box = document.createElement('div')
+      box.className = 'bg-blue-50/50 border border-blue-200 rounded-xl p-4 space-y-3'
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-blue-900">플랜 기본정보 수정 (코드는 변경 불가)</span>
+        </div>
+        <div class="space-y-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">플랜명 <span class="text-red-500">*</span></label>
+            <input type="text" data-pmeta-name value="${escapeHtml(p.code_nm || '')}"
+              class="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">설명 (선택)</label>
+            <input type="text" data-pmeta-desc value="${escapeHtml(p.description || '')}"
+              class="w-full border border-gray-300 bg-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+          </div>
+          <p data-pmeta-error class="text-red-500 text-xs hidden"></p>
+          <div class="flex justify-end gap-2">
+            <button type="button" data-pmeta-cancel
+              class="bg-white border border-gray-300 text-gray-600 hover:bg-gray-50 font-semibold px-3.5 py-1.5 rounded-lg text-xs transition">
+              취소
+            </button>
+            <button type="button" data-pmeta-save
+              class="bg-blue-700 hover:bg-blue-800 text-white font-semibold px-4 py-1.5 rounded-lg text-xs transition">
+              저장
+            </button>
+          </div>
+        </div>
+      `
+      box.querySelector('[data-pmeta-cancel]').onclick = () => {
+        activePlanPanel = null
+        renderPlans()
+      }
+      const saveBtn = box.querySelector('[data-pmeta-save]')
+      saveBtn.onclick = async () => {
+        const newName = box.querySelector('[data-pmeta-name]').value.trim()
+        const newDesc = box.querySelector('[data-pmeta-desc]').value.trim()
+        const errEl = box.querySelector('[data-pmeta-error]')
+        errEl.classList.add('hidden')
+        if (!newName) {
+          errEl.textContent = '플랜명을 입력해주세요.'
+          errEl.classList.remove('hidden')
+          return
+        }
+        saveBtn.disabled = true
+        saveBtn.textContent = '저장 중...'
+        const { error } = await sb.from('COMM_CODE')
+          .update({ code_nm: newName, description: newDesc || null })
+          .eq('code_group', 'plan')
+          .eq('code_cd', p.code_cd)
+        if (error) {
+          errEl.textContent = formatSupabaseError(error, '플랜 수정 중 오류가 발생했습니다.')
+          errEl.classList.remove('hidden')
+          saveBtn.disabled = false
+          saveBtn.textContent = '저장'
+          return
+        }
+        activePlanPanel = null
+        showBanner(`'${newName}' (${p.code_cd}) 플랜 정보가 수정되었습니다.`)
+        await loadPlans()
+      }
+      return box
+    }
+
+    function renderPlanCsvSyncPanel(p) {
+      const box = document.createElement('div')
+      box.className = 'bg-slate-50 border border-indigo-200 rounded-xl p-4 space-y-3'
+
+      let previewHtml = ''
+      if (syncState.parseErrors.length > 0) {
+        const shown = syncState.parseErrors.slice(0, 8)
+        const more = syncState.parseErrors.length > 8
+          ? `<p class="text-red-500">...외 ${syncState.parseErrors.length - 8}건</p>` : ''
+        previewHtml = `
+          <div class="rounded-lg border border-red-200 bg-red-50 p-3 text-xs space-y-1.5">
+            <p class="font-bold text-red-700">CSV 검증 오류 (${syncState.parseErrors.length}건)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-red-600">
+              ${shown.map(e => `<li>${escapeHtml(e)}</li>`).join('')}
+            </ul>
+            ${more}
+          </div>
+        `
+      } else if (syncState.diff) {
+        const d = syncState.diff
+        const totalChanges = d.updates.length + d.inserts.length + d.deletes.length
+        const hasBlocked = d.blockedDeletes.length > 0
+        const samples = [
+          ...d.updates.slice(0, 4).map(u =>
+            `<tr><td class="px-2 py-1"><span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">수정</span></td>` +
+            `<td class="px-2 py-1">${escapeHtml(u.book)} ${u.chapter_no}장</td>` +
+            `<td class="px-2 py-1 font-mono text-gray-500">${escapeHtml(u.oldDate)} (#${u.oldSort}) → <span class="text-blue-700 font-semibold">${escapeHtml(u.newDate)} (#${u.newSort})</span></td></tr>`
+          ),
+          ...d.inserts.slice(0, 3).map(ins =>
+            `<tr><td class="px-2 py-1"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">추가</span></td>` +
+            `<td class="px-2 py-1">${escapeHtml(ins.book)} ${ins.chapter_no}장</td>` +
+            `<td class="px-2 py-1 font-mono text-emerald-700">${escapeHtml(ins.date)} (#${ins.sort_order})</td></tr>`
+          ),
+          ...d.deletes.slice(0, 3).map(del =>
+            `<tr><td class="px-2 py-1"><span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 font-semibold">삭제</span></td>` +
+            `<td class="px-2 py-1">${escapeHtml(del.book)} ${del.chapter_no}장</td>` +
+            `<td class="px-2 py-1 font-mono text-red-600">${escapeHtml(del.date)} (#${del.sort_order})</td></tr>`
+          )
+        ]
+
+        previewHtml = `
+          <div class="rounded-lg border ${hasBlocked ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-white'} p-3 text-xs space-y-2.5">
+            <div class="flex flex-wrap gap-2 font-semibold">
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">유지 ${d.unchangedCount.toLocaleString()}건</span>
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">날짜/순서 수정 ${d.updates.length.toLocaleString()}건</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">신규 추가 ${d.inserts.length.toLocaleString()}건</span>
+              <span class="px-2 py-0.5 rounded bg-red-100 text-red-700">삭제 ${d.deletes.length.toLocaleString()}건</span>
+              ${hasBlocked ? `<span class="px-2 py-0.5 rounded bg-red-600 text-white">삭제 불가(기록 있음) ${d.blockedDeletes.length.toLocaleString()}건</span>` : ''}
+            </div>
+            ${hasBlocked ? `
+              <div class="text-red-700 space-y-1">
+                <p class="font-semibold">아래 장은 이미 사용자의 읽기 기록이 있어 CSV에서 제거할 수 없습니다. CSV에 다시 포함해 주세요:</p>
+                <p class="text-[11px]">${d.blockedDeletes.slice(0, 10).map(b => `${escapeHtml(b.book)} ${b.chapter_no}장`).join(', ')}${d.blockedDeletes.length > 10 ? ` 외 ${d.blockedDeletes.length - 10}장` : ''}</p>
+              </div>
+            ` : (totalChanges === 0 ? `<p class="text-gray-500">기존 일정과 동일합니다. 변경할 항목이 없습니다.</p>` : `
+              <div class="overflow-x-auto border rounded-lg">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-slate-50 text-gray-500 border-b">
+                    <tr><th class="px-2 py-1">구분</th><th class="px-2 py-1">성경</th><th class="px-2 py-1">내용</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-gray-100">${samples.join('')}</tbody>
+                </table>
+              </div>
+            `)}
+          </div>
+        `
+      }
+
+      const canApply = !syncState.isApplying && syncState.diff &&
+        syncState.diff.blockedDeletes.length === 0 &&
+        (syncState.diff.updates.length + syncState.diff.inserts.length + syncState.diff.deletes.length) > 0
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-indigo-900">🔄 CSV 스마트 재업로드 (${escapeHtml(p.code_cd)})</p>
+            <p class="text-[11px] text-gray-500 mt-0.5">같은 (성경 책, 장 번호)는 기존 ID를 유지한 채 날짜·순서만 수정해 읽기 기록을 보존합니다.</p>
+          </div>
+          <button type="button" data-sync-download
+            class="border border-blue-300 bg-white hover:bg-blue-50 text-blue-700 text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">
+            📥 현재 일정 CSV 받기
+          </button>
+        </div>
+        <input type="file" accept=".csv,text/csv" data-sync-file
+          class="block w-full text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-gray-300 rounded-lg p-1.5 bg-white"/>
+        ${previewHtml}
+        <div data-sync-progress-wrap class="hidden space-y-1">
+          <div class="flex justify-between text-[11px] font-medium text-indigo-800">
+            <span data-sync-progress-text>적용 중...</span>
+            <span data-sync-progress-pct>0%</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+            <div data-sync-progress-bar class="bg-indigo-600 h-1.5 rounded-full transition-all" style="width:0%"></div>
+          </div>
+        </div>
+        <p data-sync-error class="text-red-500 text-xs hidden"></p>
+        <div class="flex justify-end gap-2">
+          <button type="button" data-sync-close
+            class="bg-white border border-gray-300 text-gray-600 hover:bg-gray-50 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+            닫기
+          </button>
+          <button type="button" data-sync-apply ${canApply ? '' : 'disabled'}
+            class="bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-semibold px-4 py-1.5 rounded-lg transition ${canApply ? '' : 'opacity-50 cursor-not-allowed'}">
+            변경 사항 적용
+          </button>
+        </div>
+      `
+
+      box.querySelector('[data-sync-download]').onclick = () => exportPlanCsv(p.code_cd)
+      box.querySelector('[data-sync-close]').onclick = () => {
+        activePlanPanel = null
+        renderPlans()
+      }
+
+      box.querySelector('[data-sync-file]').addEventListener('change', async e => {
+        const file = e.target.files?.[0]
+        const errEl = box.querySelector('[data-sync-error]')
+        errEl.classList.add('hidden')
+        if (!file) {
+          syncState = { code: p.code_cd, diff: null, parseErrors: [], isApplying: false }
+          renderPlans()
+          return
+        }
+        try {
+          const text = await file.text()
+          const { rows, errors } = parseAndValidatePlanCsv(text)
+          if (errors.length > 0) {
+            syncState = { code: p.code_cd, diff: null, parseErrors: errors, isApplying: false }
+            renderPlans()
+            return
+          }
+          const existingRows = await fetchAllPlanRows(p.code_cd)
+          // 삭제 후보가 있을 수 있으므로 기존 ID의 records 사용 여부 확인
+          const existingIds = existingRows.map(r => r.id)
+          const usedPlanIds = existingIds.length > 0 ? await findPlanIdsWithRecords(existingIds) : new Set()
+          const diff = computePlanDiff(existingRows, rows, usedPlanIds)
+          syncState = { code: p.code_cd, diff, parseErrors: [], isApplying: false }
+          renderPlans()
+        } catch (err) {
+          errEl.textContent = formatSupabaseError(err, 'CSV 분석 중 오류가 발생했습니다.')
+          errEl.classList.remove('hidden')
+        }
+      })
+
+      const applyBtn = box.querySelector('[data-sync-apply]')
+      applyBtn.onclick = async () => {
+        if (!canApply) return
+        const d = syncState.diff
+        syncState.isApplying = true
+        applyBtn.disabled = true
+        applyBtn.classList.add('opacity-50', 'cursor-not-allowed')
+
+        const progWrap = box.querySelector('[data-sync-progress-wrap]')
+        const progText = box.querySelector('[data-sync-progress-text]')
+        const progPct = box.querySelector('[data-sync-progress-pct]')
+        const progBar = box.querySelector('[data-sync-progress-bar]')
+        const errEl = box.querySelector('[data-sync-error]')
+        errEl.classList.add('hidden')
+        progWrap.classList.remove('hidden')
+
+        const totalOps = d.updates.length + d.deletes.length + d.inserts.length
+        let doneOps = 0
+        const bump = label => {
+          const pct = totalOps > 0 ? Math.round((doneOps / totalOps) * 100) : 100
+          progText.textContent = `${label} (${doneOps.toLocaleString()} / ${totalOps.toLocaleString()})`
+          progPct.textContent = `${pct}%`
+          progBar.style.width = `${pct}%`
+        }
+
+        try {
+          // 1. UPDATE (20개씩 병렬 처리, plans.id 유지)
+          const UPD_CHUNK = 20
+          for (let i = 0; i < d.updates.length; i += UPD_CHUNK) {
+            const slice = d.updates.slice(i, i + UPD_CHUNK)
+            const results = await Promise.all(slice.map(u =>
+              sb.from('plans')
+                .update({ date: u.newDate, sort_order: u.newSort })
+                .eq('id', u.id)
+            ))
+            const failed = results.find(r => r.error)
+            if (failed) throw failed.error
+            doneOps += slice.length
+            bump('기존 일정 수정 중...')
+          }
+
+          // 2. DELETE (기록 없는 행만 200개씩 삭제)
+          const DEL_CHUNK = 200
+          for (let i = 0; i < d.deletes.length; i += DEL_CHUNK) {
+            const ids = d.deletes.slice(i, i + DEL_CHUNK).map(x => x.id)
+            const { error } = await sb.from('plans').delete().in('id', ids)
+            if (error) throw error
+            doneOps += ids.length
+            bump('제거된 일정 삭제 중...')
+          }
+
+          // 3. INSERT (300개씩 배치 삽입)
+          const INS_CHUNK = 300
+          for (let i = 0; i < d.inserts.length; i += INS_CHUNK) {
+            const chunk = d.inserts.slice(i, i + INS_CHUNK).map(r => ({
+              date: r.date,
+              book: r.book,
+              chapter_no: r.chapter_no,
+              sort_order: r.sort_order,
+              plan_set_cd: p.code_cd
+            }))
+            const { error } = await sb.from('plans').insert(chunk)
+            if (error) throw error
+            doneOps += chunk.length
+            bump('신규 일정 추가 중...')
+          }
+
+          syncState.isApplying = false
+          activePlanPanel = null
+          await loadPlans()
+          const updatedPlan = plansCache.find(x => x.code_cd === p.code_cd)
+          const countSummary = updatedPlan
+            ? ` · 총 ${updatedPlan.chapterCount.toLocaleString()}장 (구약 ${updatedPlan.otCount.toLocaleString()}장 / 신약 ${updatedPlan.ntCount.toLocaleString()}장)`
+            : ''
+          showBanner(
+            `'${p.code_nm || p.code_cd}' 플랜 동기화 완료 (수정 ${d.updates.length}건 · 추가 ${d.inserts.length}건 · 삭제 ${d.deletes.length}건${countSummary})`
+          )
+        } catch (err) {
+          syncState.isApplying = false
+          errEl.textContent = formatSupabaseError(err, '변경 사항 적용 중 오류가 발생했습니다.')
+          errEl.classList.remove('hidden')
+          applyBtn.disabled = false
+          applyBtn.classList.remove('opacity-50', 'cursor-not-allowed')
+        }
+      }
+
+      return box
+    }
+
+    function renderPlanSchedulePanel(p) {
+      const box = document.createElement('div')
+      box.className = 'bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3'
+
+      if (scheduleState.loading) {
+        box.innerHTML = '<p class="text-xs text-gray-400 text-center py-6">일정을 불러오는 중...</p>'
+        return box
+      }
+
+      const filtered = scheduleState.rows.filter(r => {
+        if (scheduleState.filterBook && r.book !== scheduleState.filterBook) return false
+        if (scheduleState.filterDate && !String(r.date).includes(scheduleState.filterDate)) return false
+        return true
+      })
+
+      const PAGE_SIZE = 50
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+      if (scheduleState.page > totalPages) scheduleState.page = totalPages
+      const start = (scheduleState.page - 1) * PAGE_SIZE
+      const pageRows = filtered.slice(start, start + PAGE_SIZE)
+
+      const maxSort = scheduleState.rows.reduce((m, r) => Math.max(m, r.sort_order || 0), 0)
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-bold text-gray-800">📋 일정 조회 / 단건 수정 (총 ${filtered.length.toLocaleString()}건)</p>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-sch-toggle-add
+              class="bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">
+              ${scheduleState.showAddRow ? '추가 닫기' : '+ 행 추가'}
+            </button>
+            <button type="button" data-sch-close
+              class="bg-white border border-gray-300 text-gray-600 hover:bg-gray-50 text-[11px] font-semibold px-2.5 py-1 rounded-lg transition">
+              닫기
+            </button>
+          </div>
+        </div>
+
+        <!-- 필터 바 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select data-sch-filter-book
+            class="border border-gray-300 bg-white rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400">
+            ${buildBookSelectOptions(scheduleState.filterBook, true)}
+          </select>
+          <input type="text" data-sch-filter-date value="${escapeHtml(scheduleState.filterDate)}"
+            placeholder="날짜 필터 (예: 2027-01 또는 2027-01-15)"
+            class="border border-gray-300 bg-white rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+        </div>
+
+        <!-- 단건 행 추가 폼 -->
+        ${scheduleState.showAddRow ? `
+          <div class="bg-white border border-blue-200 rounded-lg p-3 space-y-2">
+            <p class="text-[11px] font-bold text-blue-900">신규 일정 행 추가</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <input type="number" min="1" data-add-sort value="${maxSort + 1}" placeholder="순서"
+                class="border border-gray-300 rounded px-2 py-1 text-xs"/>
+              <input type="text" data-add-date placeholder="YYYY-MM-DD"
+                class="border border-gray-300 rounded px-2 py-1 text-xs font-mono"/>
+              <select data-add-book class="border border-gray-300 rounded px-2 py-1 text-xs">
+                ${buildBookSelectOptions(orderedBookNames[0] || '', false)}
+              </select>
+              <input type="number" min="1" data-add-ch value="1" placeholder="장"
+                class="border border-gray-300 rounded px-2 py-1 text-xs"/>
+            </div>
+            <p data-add-row-err class="text-red-500 text-[11px] hidden"></p>
+            <div class="flex justify-end gap-1.5">
+              <button type="button" data-add-row-save
+                class="bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-semibold px-3 py-1 rounded transition">
+                추가 저장
+              </button>
+            </div>
+          </div>
+        ` : ''}
+
+        <p data-sch-error class="text-red-500 text-xs hidden"></p>
+
+        <!-- 테이블 -->
+        <div class="overflow-x-auto bg-white rounded-lg border border-gray-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100 text-gray-600 border-b">
+              <tr>
+                <th class="px-2.5 py-2 w-16">순서</th>
+                <th class="px-2.5 py-2 w-32">날짜</th>
+                <th class="px-2.5 py-2">성경</th>
+                <th class="px-2.5 py-2 w-20">장</th>
+                <th class="px-2.5 py-2 w-28 text-right">작업</th>
+              </tr>
+            </thead>
+            <tbody data-sch-tbody class="divide-y divide-gray-100"></tbody>
+          </table>
+        </div>
+
+        <!-- 페이지네이션 -->
+        ${totalPages > 1 ? `
+          <div class="flex items-center justify-between text-xs text-gray-600">
+            <span>${scheduleState.page} / ${totalPages} 페이지</span>
+            <div class="flex gap-1.5">
+              <button type="button" data-sch-prev ${scheduleState.page <= 1 ? 'disabled' : ''}
+                class="bg-white border border-gray-300 px-2.5 py-1 rounded-lg hover:bg-gray-50 disabled:opacity-40">이전</button>
+              <button type="button" data-sch-next ${scheduleState.page >= totalPages ? 'disabled' : ''}
+                class="bg-white border border-gray-300 px-2.5 py-1 rounded-lg hover:bg-gray-50 disabled:opacity-40">다음</button>
+            </div>
+          </div>
+        ` : ''}
+      `
+
+      const schErrEl = box.querySelector('[data-sch-error]')
+      box.querySelector('[data-sch-close]').onclick = () => {
+        activePlanPanel = null
+        renderPlans()
+      }
+      box.querySelector('[data-sch-toggle-add]').onclick = () => {
+        scheduleState.showAddRow = !scheduleState.showAddRow
+        renderPlans()
+      }
+      box.querySelector('[data-sch-filter-book]').onchange = e => {
+        scheduleState.filterBook = e.target.value
+        scheduleState.page = 1
+        renderPlans()
+      }
+      const dateFilterInput = box.querySelector('[data-sch-filter-date]')
+      dateFilterInput.oninput = e => {
+        scheduleState.filterDate = e.target.value.trim()
+        scheduleState.page = 1
+        renderPlans()
+        // 포커스 유지
+        const nextInput = document.querySelector('[data-sch-filter-date]')
+        if (nextInput) {
+          nextInput.focus()
+          nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length)
+        }
+      }
+
+      if (scheduleState.showAddRow) {
+        box.querySelector('[data-add-row-save]').onclick = async () => {
+          const sortOrder = Number(box.querySelector('[data-add-sort]').value)
+          const dateVal = box.querySelector('[data-add-date]').value.trim()
+          const bookVal = box.querySelector('[data-add-book]').value.trim()
+          const chNo = Number(box.querySelector('[data-add-ch]').value)
+          const errEl = box.querySelector('[data-add-row-err]')
+          errEl.classList.add('hidden')
+
+          if (!Number.isInteger(sortOrder) || sortOrder < 1) {
+            errEl.textContent = '정렬 순서는 1 이상의 정수여야 합니다.'
+            errEl.classList.remove('hidden')
+            return
+          }
+          if (!isValidIsoDate(dateVal)) {
+            errEl.textContent = '날짜는 YYYY-MM-DD 형식이어야 합니다.'
+            errEl.classList.remove('hidden')
+            return
+          }
+          if (!bookVal || (validBookNames.size > 0 && !validBookNames.has(bookVal))) {
+            errEl.textContent = '유효한 성경 책을 선택해주세요.'
+            errEl.classList.remove('hidden')
+            return
+          }
+          if (!Number.isInteger(chNo) || chNo < 1) {
+            errEl.textContent = '장 번호는 1 이상의 정수여야 합니다.'
+            errEl.classList.remove('hidden')
+            return
+          }
+
+          const { error } = await sb.from('plans').insert({
+            plan_set_cd: p.code_cd,
+            sort_order: sortOrder,
+            date: dateVal,
+            book: bookVal,
+            chapter_no: chNo
+          })
+          if (error) {
+            errEl.textContent = formatSupabaseError(error, '일정 추가 중 오류가 발생했습니다.')
+            errEl.classList.remove('hidden')
+            return
+          }
+          scheduleState.showAddRow = false
+          await loadScheduleRows(p.code_cd)
+          await loadPlans()
+        }
+      }
+
+      if (totalPages > 1) {
+        box.querySelector('[data-sch-prev]').onclick = () => {
+          if (scheduleState.page > 1) {
+            scheduleState.page--
+            renderPlans()
+          }
+        }
+        box.querySelector('[data-sch-next]').onclick = () => {
+          if (scheduleState.page < totalPages) {
+            scheduleState.page++
+            renderPlans()
+          }
+        }
+      }
+
+      const tbody = box.querySelector('[data-sch-tbody]')
+      if (pageRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="px-3 py-6 text-center text-gray-400">일치하는 일정이 없습니다.</td></tr>'
+      } else {
+        for (const r of pageRows) {
+          const tr = document.createElement('tr')
+          if (scheduleState.editingRowId === r.id) {
+            tr.className = 'bg-blue-50/60'
+            tr.innerHTML = `
+              <td class="px-2 py-1.5"><input type="number" min="1" data-er-sort value="${r.sort_order}" class="w-16 border rounded px-1.5 py-1 text-xs bg-white"/></td>
+              <td class="px-2 py-1.5"><input type="text" data-er-date value="${escapeHtml(r.date)}" class="w-28 border rounded px-1.5 py-1 text-xs font-mono bg-white"/></td>
+              <td class="px-2 py-1.5"><select data-er-book class="border rounded px-1.5 py-1 text-xs bg-white">${buildBookSelectOptions(r.book, false)}</select></td>
+              <td class="px-2 py-1.5"><input type="number" min="1" data-er-ch value="${r.chapter_no}" class="w-16 border rounded px-1.5 py-1 text-xs bg-white"/></td>
+              <td class="px-2 py-1.5 text-right whitespace-nowrap space-x-1">
+                <button type="button" data-er-save class="bg-blue-700 hover:bg-blue-800 text-white px-2 py-1 rounded text-[11px] font-semibold">저장</button>
+                <button type="button" data-er-cancel class="bg-white border border-gray-300 text-gray-600 px-2 py-1 rounded text-[11px]">취소</button>
+              </td>
+            `
+            tr.querySelector('[data-er-cancel]').onclick = () => {
+              scheduleState.editingRowId = null
+              renderPlans()
+            }
+            tr.querySelector('[data-er-save]').onclick = async () => {
+              schErrEl.classList.add('hidden')
+              const sortOrder = Number(tr.querySelector('[data-er-sort]').value)
+              const dateVal = tr.querySelector('[data-er-date]').value.trim()
+              const bookVal = tr.querySelector('[data-er-book]').value.trim()
+              const chNo = Number(tr.querySelector('[data-er-ch]').value)
+
+              if (!Number.isInteger(sortOrder) || sortOrder < 1) {
+                schErrEl.textContent = '정렬 순서는 1 이상의 정수여야 합니다.'
+                schErrEl.classList.remove('hidden')
+                return
+              }
+              if (!isValidIsoDate(dateVal)) {
+                schErrEl.textContent = `날짜 형식이 올바르지 않습니다 ('${dateVal}', YYYY-MM-DD 필요).`
+                schErrEl.classList.remove('hidden')
+                return
+              }
+              if (!Number.isInteger(chNo) || chNo < 1) {
+                schErrEl.textContent = '장 번호는 1 이상의 정수여야 합니다.'
+                schErrEl.classList.remove('hidden')
+                return
+              }
+
+              const { error } = await sb.from('plans')
+                .update({ sort_order: sortOrder, date: dateVal, book: bookVal, chapter_no: chNo })
+                .eq('id', r.id)
+              if (error) {
+                schErrEl.textContent = formatSupabaseError(error, '일정 수정 중 오류가 발생했습니다.')
+                schErrEl.classList.remove('hidden')
+                return
+              }
+
+              scheduleState.editingRowId = null
+              await loadScheduleRows(p.code_cd)
+            }
+          } else {
+            tr.className = 'hover:bg-slate-50'
+            tr.innerHTML = `
+              <td class="px-2.5 py-1.5 text-gray-500">${r.sort_order}</td>
+              <td class="px-2.5 py-1.5 font-mono text-gray-700">${escapeHtml(r.date)}</td>
+              <td class="px-2.5 py-1.5 text-gray-800 font-medium">${escapeHtml(r.book)}</td>
+              <td class="px-2.5 py-1.5 text-gray-700">${r.chapter_no}장</td>
+              <td class="px-2.5 py-1.5 text-right whitespace-nowrap space-x-1">
+                ${scheduleState.deletingRowId === r.id ? `
+                  <button type="button" data-dr-confirm class="bg-red-600 text-white px-2 py-0.5 rounded text-[11px] font-semibold">확인</button>
+                  <button type="button" data-dr-cancel class="bg-white border border-gray-300 text-gray-600 px-2 py-0.5 rounded text-[11px]">취소</button>
+                ` : `
+                  <button type="button" data-row-edit class="text-blue-700 hover:underline font-semibold text-[11px]">수정</button>
+                  <button type="button" data-row-del class="text-red-500 hover:underline font-semibold text-[11px]">삭제</button>
+                `}
+              </td>
+            `
+            if (scheduleState.deletingRowId === r.id) {
+              tr.querySelector('[data-dr-cancel]').onclick = () => {
+                scheduleState.deletingRowId = null
+                renderPlans()
+              }
+              tr.querySelector('[data-dr-confirm]').onclick = async () => {
+                schErrEl.classList.add('hidden')
+                const { error } = await sb.from('plans').delete().eq('id', r.id)
+                if (error) {
+                  schErrEl.textContent = formatSupabaseError(error, '일정 행 삭제 중 오류가 발생했습니다.')
+                  schErrEl.classList.remove('hidden')
+                  scheduleState.deletingRowId = null
+                  renderPlans()
+                  return
+                }
+                scheduleState.deletingRowId = null
+                await loadScheduleRows(p.code_cd)
+                await loadPlans()
+              }
+            } else {
+              tr.querySelector('[data-row-edit]').onclick = () => {
+                scheduleState.deletingRowId = null
+                scheduleState.editingRowId = r.id
+                renderPlans()
+              }
+              tr.querySelector('[data-row-del]').onclick = async () => {
+                schErrEl.classList.add('hidden')
+                const { count, error } = await sb.from('records')
+                  .select('id', { count: 'exact', head: true })
+                  .eq('plan_id', r.id)
+                if (!error && (count || 0) > 0) {
+                  schErrEl.textContent = `${r.book} ${r.chapter_no}장에 연결된 읽기 기록이 ${count}건 있어 삭제할 수 없습니다.`
+                  schErrEl.classList.remove('hidden')
+                  return
+                }
+                scheduleState.editingRowId = null
+                scheduleState.deletingRowId = r.id
+                renderPlans()
+              }
+            }
+          }
+          tbody.appendChild(tr)
+        }
+      }
+
+      return box
+    }
+
+    function renderPlans() {
+      const container = document.getElementById('planListContainer')
+      if (plansCache.length === 0) {
+        container.innerHTML = '<div class="bg-white rounded-2xl shadow p-8 text-center text-gray-400 text-sm">등록된 플랜이 없습니다.</div>'
+        return
+      }
+
+      container.innerHTML = ''
+      for (const p of plansCache) {
+        const card = document.createElement('div')
+        card.className = 'bg-white rounded-2xl shadow p-4 sm:p-5 border border-gray-100 space-y-3'
+        const isPanel = mode => activePlanPanel && activePlanPanel.code === p.code_cd && activePlanPanel.mode === mode
+
+        card.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-gray-800 text-sm sm:text-base break-words">${escapeHtml(p.code_nm || p.code_cd)}</span>
+                <span class="text-[11px] font-mono bg-slate-100 text-slate-600 border border-slate-200 px-2 py-0.5 rounded-md">${escapeHtml(p.code_cd)}</span>
+                <span class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md font-medium">${p.chapterCount.toLocaleString()}장 (구약 ${p.otCount.toLocaleString()} · 신약 ${p.ntCount.toLocaleString()})</span>
+                <span class="text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md font-medium">활성 그룹 ${p.activeGroups.length}개</span>
+              </div>
+              ${p.description ? `<p class="text-xs text-gray-500 mt-1 break-words">${escapeHtml(p.description)}</p>` : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <button type="button" data-plan-edit-meta
+                class="border ${isPanel('edit-meta') ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-gray-300 text-gray-700 hover:bg-gray-50'} text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                정보 수정
+              </button>
+              <button type="button" data-plan-download
+                class="border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                📥 CSV 받기
+              </button>
+              <button type="button" data-plan-csv-sync
+                class="border ${isPanel('csv-sync') ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-indigo-200 text-indigo-700 hover:bg-indigo-50'} text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                🔄 CSV 재업로드
+              </button>
+              <button type="button" data-plan-schedule
+                class="border ${isPanel('schedule') ? 'border-slate-500 bg-slate-100 text-slate-900' : 'border-gray-300 text-gray-700 hover:bg-gray-50'} text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                📋 일정 보기/수정
+              </button>
+              <button type="button" data-plan-delete
+                class="ml-auto border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition">
+                삭제
+              </button>
+            </div>
+          </div>
+          <p data-plan-error class="text-red-500 text-xs hidden"></p>
+        `
+
+        const cardErrEl = card.querySelector('[data-plan-error]')
+        const deleteBtn = card.querySelector('[data-plan-delete]')
+
+        card.querySelector('[data-plan-edit-meta]').onclick = () => openPlanPanel(p.code_cd, 'edit-meta')
+        card.querySelector('[data-plan-download]').onclick = () => exportPlanCsv(p.code_cd)
+        card.querySelector('[data-plan-csv-sync]').onclick = () => openPlanPanel(p.code_cd, 'csv-sync')
+        card.querySelector('[data-plan-schedule]').onclick = () => openPlanPanel(p.code_cd, 'schedule')
+
+        deleteBtn.onclick = async () => {
+          hideBanner()
+          cardErrEl.classList.add('hidden')
+          deleteBtn.disabled = true
+
+          // 1) 활성 그룹 참조 확인
+          const { data: activeGroups, error: grpErr } = await sb.from('groups')
+            .select('group_nm')
+            .eq('plan_set_cd', p.code_cd)
+            .eq('use_yn', 'Y')
+
+          if (grpErr) {
+            deleteBtn.disabled = false
+            cardErrEl.textContent = '연결된 그룹 확인 중 오류가 발생했습니다.'
+            cardErrEl.classList.remove('hidden')
+            return
+          }
+          if (activeGroups && activeGroups.length > 0) {
+            deleteBtn.disabled = false
+            const names = activeGroups.slice(0, 3).map(g => g.group_nm).join(', ')
+            const suffix = activeGroups.length > 3 ? ` 외 ${activeGroups.length - 3}개` : ''
+            cardErrEl.textContent = `활성 그룹(${names}${suffix})에서 사용 중이어서 삭제할 수 없습니다.`
+            cardErrEl.classList.remove('hidden')
+            return
+          }
+
+          // 2) 읽기 기록 참조 확인 (records.plan_id -> plans.id FK)
+          const { count: recordCount, error: recErr } = await sb.from('records')
+            .select('id, plans!inner(plan_set_cd)', { count: 'exact', head: true })
+            .eq('plans.plan_set_cd', p.code_cd)
+
+          deleteBtn.disabled = false
+
+          if (!recErr && (recordCount || 0) > 0) {
+            cardErrEl.textContent = `이 플랜에 연결된 읽기 기록이 ${recordCount.toLocaleString()}건 있어 삭제할 수 없습니다.`
+            cardErrEl.classList.remove('hidden')
+            return
+          }
+
+          activePlanPanel = { code: p.code_cd, mode: 'delete' }
+          renderPlans()
+        }
+
+        if (isPanel('edit-meta')) {
+          card.appendChild(renderPlanMetaEditPanel(p))
+        } else if (isPanel('csv-sync')) {
+          card.appendChild(renderPlanCsvSyncPanel(p))
+        } else if (isPanel('schedule')) {
+          card.appendChild(renderPlanSchedulePanel(p))
+        } else if (isPanel('delete')) {
+          const confirmBox = document.createElement('div')
+          confirmBox.className = 'bg-red-50 border border-red-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2'
+          confirmBox.innerHTML = `
+            <p class="text-xs text-red-700 font-medium">
+              '${escapeHtml(p.code_nm || p.code_cd)}' (${escapeHtml(p.code_cd)}) 플랜과 일정 ${p.chapterCount.toLocaleString()}장을 삭제하시겠습니까?
+            </p>
+            <div class="flex items-center gap-1.5 ml-auto">
+              <button type="button" data-pdel-cancel
+                class="bg-white border border-gray-300 text-gray-600 hover:bg-gray-50 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                취소
+              </button>
+              <button type="button" data-pdel-confirm
+                class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                삭제 확인
+              </button>
+            </div>
+          `
+          confirmBox.querySelector('[data-pdel-cancel]').onclick = () => {
+            activePlanPanel = null
+            renderPlans()
+          }
+          const confirmBtn = confirmBox.querySelector('[data-pdel-confirm]')
+          confirmBtn.onclick = async () => {
+            confirmBtn.disabled = true
+            confirmBtn.textContent = '삭제 중...'
+
+            // 1. plans 일정 삭제
+            const { error: plansDelErr } = await sb.from('plans')
+              .delete()
+              .eq('plan_set_cd', p.code_cd)
+
+            if (plansDelErr) {
+              activePlanPanel = null
+              showBanner(formatSupabaseError(plansDelErr, '플랜 일정 삭제 중 오류가 발생했습니다.'), 'error')
+              renderPlans()
+              return
+            }
+
+            // 2. COMM_CODE 플랜 삭제
+            const { error: codeDelErr } = await sb.from('COMM_CODE')
+              .delete()
+              .eq('code_group', 'plan')
+              .eq('code_cd', p.code_cd)
+
+            if (codeDelErr) {
+              activePlanPanel = null
+              showBanner(formatSupabaseError(codeDelErr, '플랜 코드 삭제 중 오류가 발생했습니다.'), 'error')
+              await loadPlans()
+              return
+            }
+
+            activePlanPanel = null
+            showBanner(`'${p.code_nm || p.code_cd}' (${p.code_cd}) 플랜이 삭제되었습니다.`)
+            await loadPlans()
+          }
+          card.appendChild(confirmBox)
+        }
+
+        container.appendChild(card)
+      }
+    }
+
+    // ── 초기 진입 처리 ─────────────────────────────────────────────────────
+    if (sessionStorage.getItem(ADMIN_AUTH_KEY) === '1') {
+      unlockAdmin()
+    } else {
+      document.getElementById('adminPassword').focus()
+    }
+  </script>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.7.261214.1801</footer>
+</body>
+</html>

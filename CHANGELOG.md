@@ -6,6 +6,20 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.7.261214.1801
+- feat: 관리자 설정 전용 화면(`admin.html`) 추가
+  - `season.html`: 헤더 3단 정렬로 `시즌을 선택하세요`와 같은 줄 우측에 `⚙ 관리자 설정` 버튼 추가 및 `sessionStorage` 기반 관리자 인증 상태 공유
+  - `admin.html`: 다이얼로그가 아닌 독립 화면(탭 구성)으로 구현
+    - 시즌 관리: 시즌(`COMM_CODE`, `code_group = 'ministry'`) 추가, 인라인 수정, 활성 그룹 여부 검증 후 삭제
+    - 플랜 관리:
+      - UTF-8 BOM CSV 템플릿(`plan_template.csv`) 다운로드, 신규 플랜 CSV 업로드·`book.name_ko` 검증·엑셀/스프레드시트 날짜 형식(`YYYY/M/D`, `MM,DD,YYYY` 등) `YYYY-MM-DD` 자동 정규화·미리보기·300건 배치 등록(실패 시 롤백)
+      - CSV 미리보기·등록/동기화 완료 배너·플랜 카드 배지에 구약/신약 장 수(`book.testament` 기준) 표시
+      - 플랜 기본정보(플랜명·설명) 인라인 수정
+      - 기존 플랜 CSV 다운로드(`plan_<코드>.csv`) 및 CSV 스마트 재업로드(`(book, chapter_no)` 기준 Diff 동기화, 기존 `plans.id` 유지로 `records` 보존, 기록 있는 장 삭제 차단)
+      - 플랜 일정 조회(성경 책·날짜 필터, 페이지네이션) 및 개별 행 인라인 추가/수정/삭제
+      - 활성 그룹 및 읽기 기록(`records`) 참조 여부 검증 후 플랜 삭제
+  - `supabase_migration_admin_grants.sql`: `COMM_CODE`·`plans` 테이블 및 `plans_id_seq` 시퀀스에 대한 `anon` 쓰기 권한 및 RLS 정책 정비
+
 ## ver.4.6.261214.1142
 - fix: `get_stats_v3` 완독률(`rate`) 정밀도를 소수 셋째 자리로 확대하고 화면 표시는 소수 첫째 자리 반올림 유지
   - `supabase_migration_get_stats_v3_rate_precision.sql`: `get_stats_v3`의 `rate` 계산을 `ROUND(..., 1)`에서 `ROUND(..., 3)`으로 변경하여 반올림 동률로 인한 순위 역전 방지
