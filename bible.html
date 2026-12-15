@@ -375,16 +375,19 @@
       const titleEl = document.getElementById('congratsTitle')
       const descEl = document.getElementById('congratsDesc')
       const modal = document.getElementById('congratsModal')
+      const cached = window._cachedPlans || []
+      const otTotal = cached.filter(p => p.testament === 'OT').length || 929
+      const ntTotal = cached.filter(p => p.testament === 'NT').length || 260
 
       if (type === 'ALL') {
         titleEl.textContent = '축하합니다! 성경 66권 전체 완독!'
         descEl.innerHTML = `<strong>${nickname}</strong>님, 창세기부터 요한계시록까지<br/>하나님의 말씀을 온전히 완독하셨습니다! ✝`
       } else if (type === 'OT') {
         titleEl.textContent = '축하합니다! 구약 완독!'
-        descEl.innerHTML = `<strong>${nickname}</strong>님, 구약 성경 39권(929장)을<br/>모두 완독하셨습니다! 📜`
+        descEl.innerHTML = `<strong>${nickname}</strong>님, 구약 성경 39권(${otTotal.toLocaleString()}장)을<br/>모두 완독하셨습니다! 📜`
       } else if (type === 'NT') {
         titleEl.textContent = '축하합니다! 신약 완독!'
-        descEl.innerHTML = `<strong>${nickname}</strong>님, 신약 성경 27권(260장)을<br/>모두 완독하셨습니다! 📖`
+        descEl.innerHTML = `<strong>${nickname}</strong>님, 신약 성경 27권(${ntTotal.toLocaleString()}장)을<br/>모두 완독하셨습니다! 📖`
       }
       modal.classList.remove('hidden')
       launchFireworks()
@@ -395,6 +398,18 @@
     }
 
     // ── 읽기 완료 토글 저장 ──────────────────────────────────────────────
+    async function fetchAllRows(buildQuery, pageSize = 1000) {
+      const rows = []
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await buildQuery().range(from, from + pageSize - 1)
+        if (error) throw error
+        if (!data || data.length === 0) break
+        rows.push(...data)
+        if (data.length < pageSize) break
+      }
+      return rows
+    }
+
     async function toggleComplete(checked) {
       if (!userId || !planId) return
       await sb.from('records').upsert(
@@ -406,16 +421,26 @@
       // 완독 체크 (체크했을 때만 가볍게 검사)
       if (checked) {
         try {
-          const { data: records } = await sb.from('records')
-            .select('plan_id, completed').eq('user_id', userId).eq('completed', true)
-          const completedSet = new Set((records || []).map(r => r.plan_id))
-          
+          const records = await fetchAllRows(() =>
+            sb.from('records')
+              .select('plan_id, completed')
+              .eq('user_id', userId)
+              .eq('completed', true)
+              .order('id', { ascending: true })
+          )
+          const completedSet = new Set(records.map(r => r.plan_id))
+
           if (!window._cachedPlans) {
-            const [{ data: plans, error: plansError }, { data: books, error: booksError }] = await Promise.all([
-              sb.from('plans').select('id, book').eq('plan_set_cd', planSetCd),
+            const [plans, { data: books, error: booksError }] = await Promise.all([
+              fetchAllRows(() =>
+                sb.from('plans')
+                  .select('id, book')
+                  .eq('plan_set_cd', planSetCd)
+                  .order('id', { ascending: true })
+              ),
               sb.from('book').select('name_ko, testament')
             ])
-            if (plansError || booksError) throw plansError || booksError
+            if (booksError) throw booksError
 
             const bMap = Object.fromEntries((books || []).map(b => [b.name_ko, b.testament]))
             const unmappedBooks = [...new Set(
