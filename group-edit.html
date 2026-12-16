@@ -28,6 +28,13 @@
             class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
         </div>
 
+        <div>
+          <label class="block text-sm font-semibold text-gray-600 mb-1">읽기 계획</label>
+          <div id="planInfoBox" class="w-full bg-slate-50 border border-gray-200 rounded-lg px-3.5 py-3 text-sm text-gray-700 space-y-1.5">
+            <p class="text-xs text-gray-400">불러오는 중...</p>
+          </div>
+        </div>
+
         <p id="errorMsg" class="text-red-500 text-xs hidden"></p>
 
         <button id="saveBtn" type="button"
@@ -114,25 +121,107 @@
       location.replace(`${location.pathname}?${searchParams.toString()}`)
     }
 
-    // 그룹/미니스트리 존재 여부 검증
-    async function validateGroup() {
-      const { data: grp } = await sb.from('groups').select('group_code')
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+    }
+
+    // 그룹/미니스트리 존재 여부 검증 및 기본 정보 조회
+    let currentGroupName = ''
+    async function loadGroupInfo() {
+      const { data: grp } = await sb.from('groups').select('group_code, group_nm, plan_set_cd')
         .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle()
       if (!grp) {
         location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
-        return false
+        return null
       }
-      return true
-    }
-
-    // 그룹명 조회해서 초기화
-    let currentGroupName = ''
-    async function loadGroupName() {
-      const { data: grp } = await sb.from('groups').select('group_nm')
-        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle()
-      if (grp?.group_nm) {
+      if (grp.group_nm) {
         currentGroupName = grp.group_nm
         document.getElementById('inputGroup').value = grp.group_nm
+      }
+      return grp
+    }
+
+    async function loadPlanInfo(planSetCd) {
+      const box = document.getElementById('planInfoBox')
+      const code = String(planSetCd || '1')
+
+      try {
+        const [planCodeRes, booksRes] = await Promise.all([
+          sb.from('COMM_CODE')
+            .select('code_cd, code_nm, description')
+            .eq('code_group', 'plan')
+            .eq('code_cd', code)
+            .maybeSingle(),
+          sb.from('book').select('name_ko, testament')
+        ])
+
+        const bookTestamentMap = new Map()
+        for (const b of (booksRes.data || [])) {
+          if (b.name_ko) bookTestamentMap.set(b.name_ko.trim(), b.testament)
+        }
+
+        // 플랜 일정 집계 (페이지네이션으로 1,000건 제한 회피)
+        const PAGE = 1000
+        let from = 0
+        let total = 0
+        let ot = 0
+        let nt = 0
+        let minDate = ''
+        let maxDate = ''
+
+        while (true) {
+          const { data: rows, error } = await sb.from('plans')
+            .select('date, book')
+            .eq('plan_set_cd', code)
+            .order('id', { ascending: true })
+            .range(from, from + PAGE - 1)
+          if (error || !rows || rows.length === 0) break
+          for (const r of rows) {
+            total++
+            const t = bookTestamentMap.get((r.book || '').trim())
+            if (t === 'OT') ot++
+            else if (t === 'NT') nt++
+            if (r.date) {
+              if (!minDate || r.date < minDate) minDate = r.date
+              if (!maxDate || r.date > maxDate) maxDate = r.date
+            }
+          }
+          if (rows.length < PAGE) break
+          from += PAGE
+        }
+
+        const planMeta = planCodeRes.data
+        const planName = (planMeta?.code_nm || '').trim() || code
+        const planDesc = (planMeta?.description || '').trim()
+
+        let testamentDetail = ''
+        if (ot > 0 && nt > 0) testamentDetail = ` (구약 ${ot.toLocaleString()} · 신약 ${nt.toLocaleString()})`
+        else if (ot > 0) testamentDetail = ` (구약 ${ot.toLocaleString()})`
+        else if (nt > 0) testamentDetail = ` (신약 ${nt.toLocaleString()})`
+
+        const metaLines = []
+        if (minDate && maxDate) {
+          metaLines.push(`<div class="flex items-center gap-2 text-xs text-gray-600"><span class="text-gray-400 shrink-0">기간</span><span>${escapeHtml(minDate)} ~ ${escapeHtml(maxDate)}</span></div>`)
+        }
+        if (total > 0) {
+          metaLines.push(`<div class="flex items-center gap-2 text-xs text-gray-600"><span class="text-gray-400 shrink-0">분량</span><span>총 ${total.toLocaleString()}장${escapeHtml(testamentDetail)}</span></div>`)
+        }
+
+        box.innerHTML = `
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-semibold text-gray-800">${escapeHtml(planName)}</span>
+            <span class="text-[11px] font-mono bg-white text-slate-600 border border-slate-200 px-1.5 py-0.5 rounded">${escapeHtml(code)}</span>
+          </div>
+          ${planDesc && planDesc !== planName ? `<p class="text-xs text-gray-500 leading-relaxed">${escapeHtml(planDesc)}</p>` : ''}
+          ${metaLines.length ? `<div class="pt-1 border-t border-gray-200/80 space-y-1">${metaLines.join('')}</div>` : ''}
+        `
+      } catch (_) {
+        box.innerHTML = `<p class="text-xs text-gray-400">계획 정보를 불러오지 못했습니다. (코드: ${escapeHtml(code)})</p>`
       }
     }
 
@@ -145,9 +234,9 @@
         location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
         return
       }
-      const valid = await validateGroup()
-      if (!valid) return
-      await loadGroupName()
+      const grp = await loadGroupInfo()
+      if (!grp) return
+      await loadPlanInfo(grp.plan_set_cd)
     }
     bootstrap()
 
