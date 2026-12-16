@@ -42,11 +42,6 @@
           <option value="">불러오는 중...</option>
         </select>
       </div>
-      <div>
-        <label class="block text-xs font-semibold text-gray-500 mb-1">암호</label>
-        <input id="newGroupPassword" type="password" placeholder="196FA"
-          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
-      </div>
       <p id="createError" class="text-red-500 text-xs hidden"></p>
       <div class="flex gap-2">
         <button id="createCancelBtn" type="button"
@@ -267,10 +262,10 @@
 
     async function openCreateModal() {
       document.getElementById('newGroupName').value = ''
-      document.getElementById('newGroupPassword').value = ''
       document.getElementById('createError').classList.add('hidden')
-      document.getElementById('createConfirmBtn').disabled = true
-      document.getElementById('createConfirmBtn').classList.add('opacity-50', 'cursor-not-allowed')
+      const btn = document.getElementById('createConfirmBtn')
+      btn.disabled = false
+      btn.classList.remove('opacity-50', 'cursor-not-allowed')
       document.getElementById('createModal').classList.remove('hidden')
       document.getElementById('newGroupName').focus()
       await loadPlanOptions()
@@ -283,26 +278,9 @@
         .order('code_cd')
       const sel = document.getElementById('newPlanSetCd')
       sel.innerHTML = (data || []).map(r =>
-        `<option value="${r.code_cd}">${r.code_cd} - ${r.code_nm || ''}`
+        `<option value="${r.code_cd}">${r.code_cd} - ${r.code_nm || ''}</option>`
       ).join('')
     }
-
-    const PASSWORD = '7183'
-
-    function checkPassword() {
-      const password = document.getElementById('newGroupPassword').value
-      const isValid = password === PASSWORD
-      const btn = document.getElementById('createConfirmBtn')
-      if (isValid) {
-        btn.disabled = false
-        btn.classList.remove('opacity-50', 'cursor-not-allowed')
-      } else {
-        btn.disabled = true
-        btn.classList.add('opacity-50', 'cursor-not-allowed')
-      }
-    }
-
-    document.getElementById('newGroupPassword').addEventListener('input', checkPassword)
 
     document.getElementById('createCancelBtn').onclick = () =>
       document.getElementById('createModal').classList.add('hidden')
@@ -310,8 +288,8 @@
     document.getElementById('createConfirmBtn').onclick = async () => {
       const groupName  = document.getElementById('newGroupName').value.trim()
       const planSetCd  = document.getElementById('newPlanSetCd').value
-      const password   = document.getElementById('newGroupPassword').value
       const errEl      = document.getElementById('createError')
+      const btn        = document.getElementById('createConfirmBtn')
 
       errEl.classList.add('hidden')
 
@@ -333,11 +311,8 @@
         return
       }
 
-      if (password !== PASSWORD) {
-        errEl.textContent = '암호가 일치하지 않습니다.'
-        errEl.classList.remove('hidden')
-        return
-      }
+      btn.disabled = true
+      btn.classList.add('opacity-50', 'cursor-not-allowed')
 
       // 신규 그룹 생성 (group_code는 자동 채번)
       const { data: newGroup, error } = await sb.from('groups').insert({
@@ -349,6 +324,8 @@
       if (error || !newGroup) {
         errEl.textContent = '생성 중 오류가 발생했습니다.'
         errEl.classList.remove('hidden')
+        btn.disabled = false
+        btn.classList.remove('opacity-50', 'cursor-not-allowed')
         return
       }
 
@@ -357,7 +334,7 @@
 
       // 그룹 링크 복사 및 모달 표시 (index.html로 공유)
       const url = `${location.origin}${location.pathname.replace('home.html', 'index.html')}?group=${encodeURIComponent(newGroup.group_code)}&ministry=${encodeURIComponent(ministryCode)}`
-      await navigator.clipboard.writeText(url)
+      try { await navigator.clipboard.writeText(url) } catch (_) {}
       document.getElementById('copyModal').classList.remove('hidden')
       document.getElementById('copyModalOkBtn').onclick = () => { location.href = url }
     }
@@ -368,7 +345,7 @@
 
     initHome()
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.9.261216.0930</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.10.261216.1612</footer>
 
 </body>
 </html>
