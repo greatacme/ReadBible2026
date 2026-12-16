@@ -21,52 +21,10 @@
       </div>
       <p class="text-blue-300 text-base">그룹을 선택하세요</p>
       <div class="flex-1 flex justify-end">
-        <button onclick="openCreateModal()" class="text-blue-400 hover:text-white text-xs whitespace-nowrap">+ 신규 그룹</button>
+        <button onclick="openCreateGroup()" class="text-blue-400 hover:text-white text-xs whitespace-nowrap">+ 신규 그룹</button>
       </div>
     </div>
   </header>
-
-  <!-- 신규 그룹 생성 모달 -->
-  <div id="createModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <form accept-charset="UTF-8" onsubmit="return false;" class="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full space-y-4">
-      <p class="font-semibold text-gray-800">신규 그룹 생성</p>
-      <div>
-        <label class="block text-xs font-semibold text-gray-500 mb-1">그룹명</label>
-        <input id="newGroupName" type="text" placeholder="예) 제2청장년"
-          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-gray-500 mb-1">플랜</label>
-        <select id="newPlanSetCd"
-          class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-          <option value="">불러오는 중...</option>
-        </select>
-      </div>
-      <p id="createError" class="text-red-500 text-xs hidden"></p>
-      <div class="flex gap-2">
-        <button id="createCancelBtn" type="button"
-          class="flex-1 border border-gray-300 text-gray-600 font-semibold py-2 rounded-lg text-sm hover:bg-gray-50 transition">
-          취소
-        </button>
-        <button id="createConfirmBtn" type="button"
-          class="flex-1 bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2 rounded-lg text-sm transition">
-          생성
-        </button>
-      </div>
-    </form>
-  </div>
-
-  <!-- 복사 완료 팝업 -->
-  <div id="copyModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full space-y-4 text-center">
-      <p class="text-gray-800 font-semibold">그룹 링크가 복사되었습니다.</p>
-      <p class="text-gray-500 text-sm">필요한 곳에 공유하세요.</p>
-      <button id="copyModalOkBtn"
-        class="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-2.5 rounded-lg text-sm transition">
-        확인
-      </button>
-    </div>
-  </div>
 
   <main class="max-w-2xl mx-auto p-4 space-y-4">
     <div id="groupList">
@@ -132,12 +90,6 @@
             </button>
           `).join('')}
         </div>`
-    }
-
-    function isValidGroupCode(text) {
-      if (!text || text.length === 0) return false
-      // 한글, 영문, 숫자, 공백, 하이픈, 언더스코어, 마침표, 괄호만 허용
-      return /^[\p{L}\p{N}\p{M}\s\-_.()]+$/u.test(text)
     }
 
     const YOUVERSION_API_BASE = 'https://api.youversion.com/v1'
@@ -260,92 +212,13 @@
       }
     }
 
-    async function openCreateModal() {
-      document.getElementById('newGroupName').value = ''
-      document.getElementById('createError').classList.add('hidden')
-      const btn = document.getElementById('createConfirmBtn')
-      btn.disabled = false
-      btn.classList.remove('opacity-50', 'cursor-not-allowed')
-      document.getElementById('createModal').classList.remove('hidden')
-      document.getElementById('newGroupName').focus()
-      await loadPlanOptions()
+    function openCreateGroup() {
+      location.href = `group-edit.html?ministry=${encodeURIComponent(ministryCode)}&mode=create`
     }
-
-    async function loadPlanOptions() {
-      const { data } = await sb.from('COMM_CODE')
-        .select('code_cd, code_nm')
-        .eq('code_group', 'plan')
-        .order('code_cd')
-      const sel = document.getElementById('newPlanSetCd')
-      sel.innerHTML = (data || []).map(r =>
-        `<option value="${r.code_cd}">${r.code_cd} - ${r.code_nm || ''}</option>`
-      ).join('')
-    }
-
-    document.getElementById('createCancelBtn').onclick = () =>
-      document.getElementById('createModal').classList.add('hidden')
-
-    document.getElementById('createConfirmBtn').onclick = async () => {
-      const groupName  = document.getElementById('newGroupName').value.trim()
-      const planSetCd  = document.getElementById('newPlanSetCd').value
-      const errEl      = document.getElementById('createError')
-      const btn        = document.getElementById('createConfirmBtn')
-
-      errEl.classList.add('hidden')
-
-      if (!groupName) {
-        errEl.textContent = '그룹명을 입력해주세요.'
-        errEl.classList.remove('hidden')
-        return
-      }
-
-      if (!isValidGroupCode(groupName)) {
-        errEl.textContent = '한글, 영문, 숫자, 공백, 기호(-_.())만 사용 가능합니다'
-        errEl.classList.remove('hidden')
-        return
-      }
-
-      if (!planSetCd) {
-        errEl.textContent = '플랜을 선택해주세요.'
-        errEl.classList.remove('hidden')
-        return
-      }
-
-      btn.disabled = true
-      btn.classList.add('opacity-50', 'cursor-not-allowed')
-
-      // 신규 그룹 생성 (group_code는 자동 채번)
-      const { data: newGroup, error } = await sb.from('groups').insert({
-        group_nm: groupName,
-        plan_set_cd: planSetCd,
-        ministry_cd: ministryCode,
-        use_yn: 'Y'
-      }).select('group_code').single()
-      if (error || !newGroup) {
-        errEl.textContent = '생성 중 오류가 발생했습니다.'
-        errEl.classList.remove('hidden')
-        btn.disabled = false
-        btn.classList.remove('opacity-50', 'cursor-not-allowed')
-        return
-      }
-
-      // 모달 닫기
-      document.getElementById('createModal').classList.add('hidden')
-
-      // 그룹 링크 복사 및 모달 표시 (index.html로 공유)
-      const url = `${location.origin}${location.pathname.replace('home.html', 'index.html')}?group=${encodeURIComponent(newGroup.group_code)}&ministry=${encodeURIComponent(ministryCode)}`
-      try { await navigator.clipboard.writeText(url) } catch (_) {}
-      document.getElementById('copyModal').classList.remove('hidden')
-      document.getElementById('copyModalOkBtn').onclick = () => { location.href = url }
-    }
-
-    document.getElementById('newGroupName').addEventListener('keydown', e => {
-      if (e.key === 'Enter') document.getElementById('createConfirmBtn').click()
-    })
 
     initHome()
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.10.261216.1612</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.10.261216.1620</footer>
 
 </body>
 </html>
