@@ -8,8 +8,10 @@
   <link rel="icon" type="image/png" sizes="16x16" href="favicon_io/favicon-16x16.png">
   <link rel="icon" type="image/x-icon" href="favicon_io/favicon.ico">
   <title>연세대학교회 성경통독</title>
+  <link rel="preconnect" href="https://wwnohpprdjnvdjccednr.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
@@ -130,16 +132,8 @@
       document.getElementById('siteTitle').textContent = titleText
     }
 
-    async function loadGroupInfo() {
-      const { data: grp } = await sb.from('groups').select('group_nm')
-        .eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle()
-      if (grp?.group_nm) {
-        document.getElementById('siteSubtitle').textContent = grp.group_nm
-      }
-    }
-
     let chartInstance = null
-    let allStats = []
+    let statsByTestament = null
     let currentTestament = localStorage.getItem('readbible_tab') || 'ALL'
 
     const TAB_THEMES = {
@@ -174,12 +168,37 @@
       applyTabStyles()
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (currentTestament === btn.dataset.testament) return
           currentTestament = btn.dataset.testament
           localStorage.setItem('readbible_tab', currentTestament)
           applyTabStyles()
-          loadStats()
+          if (statsByTestament) {
+            renderCurrentTab()
+          }
         })
       })
+    }
+
+    function renderCurrentTab() {
+      const data = statsByTestament?.[currentTestament] || []
+      document.getElementById('chartLoading').classList.add('hidden')
+
+      if (data.length === 0) {
+        if (chartInstance) {
+          chartInstance.destroy()
+          chartInstance = null
+        }
+        document.getElementById('chart').classList.add('hidden')
+        document.getElementById('chartEmpty').classList.remove('hidden')
+        document.getElementById('userList').innerHTML =
+          '<p class="text-gray-400 text-sm text-center py-4">아직 참여자가 없습니다</p>'
+        return
+      }
+
+      document.getElementById('chartEmpty').classList.add('hidden')
+      const topN = parseInt(document.getElementById('topCount').value)
+      renderChart(data.slice(0, topN))
+      renderUserList(data)
     }
 
     async function loadStats() {
@@ -199,30 +218,29 @@
 
       const [{ data: grp }, { data, error }] = await Promise.all([
         sb.from('groups').select('plan_set_cd, group_nm').eq('group_code', groupCode).eq('ministry_cd', ministryCode).eq('use_yn', 'Y').maybeSingle(),
-        sb.rpc('get_stats_v3', { p_group_code: groupCode, p_testament: currentTestament })
+        sb.rpc('get_stats_v4', { p_group_code: groupCode })
       ])
       if (!grp) { location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`); return }
       document.getElementById('siteSubtitle').textContent = grp.group_nm
-      document.getElementById('chartLoading').classList.add('hidden')
 
-      if (error || !data || data.length === 0) {
-        document.getElementById('chartEmpty').classList.remove('hidden')
-        document.getElementById('userList').innerHTML =
-          '<p class="text-gray-400 text-sm text-center py-4">아직 참여자가 없습니다</p>'
-        return
+      const grouped = { ALL: [], OT: [], NT: [] }
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (grouped[row.testament]) {
+            grouped[row.testament].push(row)
+          }
+        }
       }
-
-      allStats = data
-      const topN = parseInt(document.getElementById('topCount').value)
-      renderChart(allStats.slice(0, topN))
-      renderUserList(allStats)
+      statsByTestament = grouped
+      renderCurrentTab()
     }
 
     function onTopCountChange() {
-      if (!allStats.length) return
+      const currentData = statsByTestament?.[currentTestament]
+      if (!currentData || !currentData.length) return
       const topN = parseInt(document.getElementById('topCount').value)
       localStorage.setItem(`topCount_${groupCode}`, topN)
-      renderChart(allStats.slice(0, topN))
+      renderChart(currentData.slice(0, topN))
     }
 
     function formatRate(rate) {
@@ -344,7 +362,6 @@
       editBtn.classList.remove('hidden')
       document.getElementById('shareBtn').classList.remove('hidden')
       loadTitle()
-      await loadGroupInfo()
       initTabs()
       loadStats()
     })

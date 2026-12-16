@@ -6,6 +6,11 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.11.261216.1711
+- perf: `index.html` 초기 응답 속도 및 탭 전환 속도 개선
+  - `supabase_migration_index_perf_get_stats_v4.sql`: `plans(plan_set_cd, date) INCLUDE (book)` 및 `records(user_id, plan_id) INCLUDE (updated_at) WHERE completed = true` 커버링 인덱스 추가, `get_stats_v3` 최적화, `ALL`/`OT`/`NT` 3개 탭 통계를 1회 호출로 통합 반환하는 `get_stats_v4` RPC 신설
+  - `index.html`: 불필요한 `await loadGroupInfo()` 직렬 대기 및 중복 `groups` 조회 제거, `get_stats_v4` 기반 클라이언트 캐싱으로 `전체`/`구약`/`신약` 탭 전환 시 네트워크 요청 없이 즉시 렌더링, `preconnect` 및 `chart.js defer` 적용
+
 ## ver.4.10.261216.1620
 - refactor: 신규 그룹 생성을 그룹 설정 화면(`group-edit.html`)으로 통합 재사용
   - `home.html`: 중복 생성 모달 제거, `+ 신규 그룹` 클릭 시 `group-edit.html?ministry=...&mode=create`로 이동
