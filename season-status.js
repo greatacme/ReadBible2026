@@ -74,10 +74,18 @@
       )
   }
 
+  function buildSeasonHomeUrl(codeCd) {
+    const query = `home.html?ministry=${encodeURIComponent(codeCd)}`
+    if (location.hostname === 'greatacme.github.io' && /^\/ReadBible2026(\/|$)/i.test(location.pathname)) {
+      return `https://greatacme.github.io/ReadBible/${query}`
+    }
+    return query
+  }
+
   function buildActiveSeasonButtonsHtml(activeSeasons, buttonClass) {
     if (!activeSeasons || activeSeasons.length === 0) return ''
     return activeSeasons.map(s => `
-      <a href="home.html?ministry=${encodeURIComponent(s.code_cd)}"
+      <a href="${buildSeasonHomeUrl(s.code_cd)}"
          class="${buttonClass}">
         <span class="min-w-0 flex-1 text-left">
           <span class="block font-bold truncate">${escapeHtml(s.code_nm || s.code_cd)}</span>
