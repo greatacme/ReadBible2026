@@ -13,6 +13,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="season-status.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
 
@@ -79,7 +80,7 @@
         <div class="flex gap-2">
           <input id="nicknameInput" type="text" placeholder="이름 또는 별명 입력"
             class="flex-1 min-w-0 border border-gray-300 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"/>
-          <button type="button" onclick="goRecord()"
+          <button id="goRecordBtn" type="button" onclick="goRecord()"
             class="flex-shrink-0 w-16 bg-blue-800 text-white py-2 rounded-lg text-sm font-semibold hover:bg-blue-900 transition">
             기록
           </button>
@@ -102,6 +103,7 @@
     const ministryCode = (params.get('ministry') || '').trim()
     const planSetId    = parseInt(params.get('plan')) || 1
     const groupParam   = groupCode && ministryCode ? `&group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}` : ''
+    let isReadOnlySeason = false
 
     async function resolveMinistryAndRedirect(targetGroupCode, searchParams) {
       if (!targetGroupCode) {
@@ -322,6 +324,11 @@
       let { data: user } = await sb.from('users').select('id')
         .eq('nickname', nickname).eq('group_code', groupCode).eq('use_yn', 'Y').maybeSingle()
       if (!user) {
+        if (isReadOnlySeason) {
+          errEl.textContent = '읽기 전용 시즌에서는 신규 등록할 수 없습니다.'
+          errEl.classList.remove('hidden')
+          return
+        }
         if (!confirm(`'${nickname}'(으)로 신규 등록하시겠습니까?`)) return
         const { data: newUser, error } = await sb.from('users')
           .insert({ nickname, group_code: groupCode, use_yn: 'Y' }).select('id').single()
@@ -352,16 +359,26 @@
         location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
         return
       }
+      const access = await SeasonStatus.enforceSeasonAccess(sb, ministryCode)
+      if (!access || access.blocked) return
+
+      isReadOnlySeason = access.readOnly
+      const titleText = access.season.code_nm ? `✝ ${access.season.code_nm}` : `✝ 연세대학교회 성경통독`
+      document.getElementById('siteTitle').textContent = titleText
+
       document.getElementById('homeBtn').onclick = () =>
         location.href = `home.html?ministry=${encodeURIComponent(ministryCode)}`
       document.getElementById('nicknameInput').addEventListener('keydown', e => {
         if (e.key === 'Enter') goRecord()
       })
       const editBtn = document.getElementById('groupEditBtn')
-      editBtn.href = `group-edit.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
-      editBtn.classList.remove('hidden')
+      if (!isReadOnlySeason) {
+        editBtn.href = `group-edit.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`
+        editBtn.classList.remove('hidden')
+      } else {
+        document.getElementById('goRecordBtn').textContent = '조회'
+      }
       document.getElementById('shareBtn').classList.remove('hidden')
-      loadTitle()
       initTabs()
       loadStats()
     })

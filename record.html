@@ -11,6 +11,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <script src="season-status.js"></script>
   <style>
     #content .reading-chapter-text {
       font-size: calc(0.875rem * var(--reading-font-scale, 1));
@@ -34,7 +35,7 @@
         <div id="saveIndicator" class="text-xs text-green-300 opacity-0 transition-opacity duration-500 whitespace-nowrap">
           저장됨 ✓
         </div>
-        <button onclick="location.href='edit.html?nickname=' + encodeURIComponent(nickname) + groupParam"
+        <button id="editProfileBtn" onclick="location.href='edit.html?nickname=' + encodeURIComponent(nickname) + groupParam"
           class="text-blue-300 hover:text-white text-xs whitespace-nowrap">개인 설정</button>
       </div>
       <p id="userRate" class="text-blue-300 text-xs whitespace-nowrap"></p>
@@ -115,6 +116,7 @@
     let allRecords = []   // { plan_id, date, book, chapter_no, completed }
     let saveTimer  = null
     let fireworksTimer = null
+    let isReadOnlySeason = false
 
     function applyFontSize(value) {
       const fontSizePct = Math.min(240, Math.max(100, Number(value) || 120))
@@ -188,10 +190,10 @@
                    id="row-${ch.plan_id}">
                 <input type="checkbox" id="chk-${ch.plan_id}"
                   ${ch.completed ? 'checked' : ''}
-                  onchange="save(${ch.plan_id}, this.checked)"
-                  class="w-4 h-4 accent-blue-700 cursor-pointer flex-shrink-0"/>
+                  ${isReadOnlySeason ? 'disabled' : `onchange="save(${ch.plan_id}, this.checked)"`}
+                  class="w-4 h-4 accent-blue-700 flex-shrink-0 ${isReadOnlySeason ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}"/>
                 <label for="chk-${ch.plan_id}"
-                  class="reading-chapter-text cursor-pointer select-none
+                  class="reading-chapter-text select-none ${isReadOnlySeason ? 'cursor-default' : 'cursor-pointer'}
                          ${ch.completed ? 'text-gray-400 line-through' : 'text-gray-800'}">
                   ${ch.book} ${ch.chapter_no}장
                 </label>
@@ -338,6 +340,7 @@
 
     // ── 저장 ──────────────────────────────────────────────────────────
     async function save(planId, completed) {
+      if (isReadOnlySeason) return
       const prevOTUnread = allRecords.filter(r => r.testament === 'OT' && !r.completed).length
       const prevNTUnread = allRecords.filter(r => r.testament === 'NT' && !r.completed).length
       const prevTotalUnread = allRecords.filter(r => !r.completed).length
@@ -452,6 +455,13 @@
       if (!nickname) {
         location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
         return
+      }
+      const access = await SeasonStatus.enforceSeasonAccess(sb, ministryCode)
+      if (!access || access.blocked) return
+
+      isReadOnlySeason = access.readOnly
+      if (isReadOnlySeason) {
+        document.getElementById('editProfileBtn').classList.add('hidden')
       }
       const valid = await validateGroup()
       if (!valid) return

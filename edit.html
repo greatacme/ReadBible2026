@@ -10,6 +10,7 @@
   <title>개인 설정</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="season-status.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
 
@@ -119,7 +120,7 @@
           저장
         </button>
 
-        <hr class="border-gray-200"/>
+        <hr id="deleteDivider" class="border-gray-200"/>
 
         <button id="deleteBtn" type="button"
           class="w-full bg-white hover:bg-red-50 text-red-500 border border-red-300 font-semibold py-2.5 rounded-lg text-sm transition">
@@ -140,6 +141,7 @@
     const nickname     = params.get('nickname')
     const groupCode    = (params.get('group') || '').trim()
     const ministryCode = (params.get('ministry') || '').trim()
+    let isReadOnlySeason = false
 
     async function resolveMinistryAndRedirect(targetGroupCode, searchParams) {
       if (!targetGroupCode) {
@@ -234,6 +236,19 @@
       if (!nickname) {
         location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
         return
+      }
+      const access = await SeasonStatus.enforceSeasonAccess(sb, ministryCode)
+      if (!access || access.blocked) return
+
+      isReadOnlySeason = access.readOnly
+      if (isReadOnlySeason) {
+        document.getElementById('inputNickname').disabled = true
+        document.getElementById('inputGroup').disabled = true
+        document.getElementById('inputBibleVer').disabled = true
+        document.getElementById('inputFontSize').disabled = true
+        document.getElementById('saveBtn').classList.add('hidden')
+        document.getElementById('deleteDivider').classList.add('hidden')
+        document.getElementById('deleteBtn').classList.add('hidden')
       }
       const valid = await validateGroup()
       if (!valid) return
@@ -362,6 +377,7 @@
 
     // ── 저장 ─────────────────────────────────────────────────────────────
     document.getElementById('saveBtn').onclick = async () => {
+      if (isReadOnlySeason) return
       hideError()
       const newNickname = document.getElementById('inputNickname').value.trim()
       const newGroup    = document.getElementById('inputGroup').value.trim()
@@ -506,6 +522,7 @@
     document.getElementById('deleteUserConfirmBtn').onclick = confirmDeleteUser
 
     document.getElementById('deleteBtn').onclick = () => {
+      if (isReadOnlySeason) return
       hideError()
       openDeleteUserModal()
     }

@@ -6,6 +6,13 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.12.261228.1120
+- feat: 시즌 상태(`ACTIVE` / `READONLY` / `CLOSED`) 관리 및 과거 시즌 보호 기능 추가
+  - `supabase_migration_season_status.sql`: `COMM_CODE.status` 컬럼(`ACTIVE`·`READONLY`·`CLOSED`, 기본값 `ACTIVE`) 및 비활성 시즌(`READONLY`/`CLOSED`)에 대한 `groups`·`users`·`records` DB 쓰기 차단 트리거 추가
+  - `season-status.js`: 공통 시즌 상태 검증·UI 헬퍼 신설 (`READONLY` 상단 배너 및 세션 1회 안내 팝업, `CLOSED` 시즌 종료 안내 및 진행 중인 새 시즌 이동 링크 표시)
+  - 전 사용자 화면(`home.html`, `index.html`, `record.html`, `bible.html`, `edit.html`, `group-edit.html`): `READONLY` 시 신규 그룹/사용자 등록·체크박스 저장·스크롤 자동 완료·프로필/그룹 수정·삭제 비활성화(성경 본문 읽기 및 버전 임시 전환은 허용), `CLOSED` 시 전용 마감 안내 화면 표시
+  - `admin.html`, `season.html`: 시즌 상태 배지 표시 및 관리자 화면에서 시즌 추가·수정·원클릭 상태 전환 지원
+
 ## ver.4.11.261216.1711
 - perf: `index.html` 초기 응답 속도 및 탭 전환 속도 개선
   - `supabase_migration_index_perf_get_stats_v4.sql`: `plans(plan_set_cd, date) INCLUDE (book)` 및 `records(user_id, plan_id) INCLUDE (updated_at) WHERE completed = true` 커버링 인덱스 추가, `get_stats_v3` 최적화, `ALL`/`OT`/`NT` 3개 탭 통계를 1회 호출로 통합 반환하는 `get_stats_v4` RPC 신설

@@ -10,6 +10,7 @@
   <title>연세대학교회 성경통독 — 그룹 선택</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="season-status.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
 
@@ -21,7 +22,7 @@
       </div>
       <p class="text-blue-300 text-base">그룹을 선택하세요</p>
       <div class="flex-1 flex justify-end">
-        <button onclick="openCreateGroup()" class="text-blue-400 hover:text-white text-xs whitespace-nowrap">+ 신규 그룹</button>
+        <button id="createGroupBtn" onclick="openCreateGroup()" class="text-blue-400 hover:text-white text-xs whitespace-nowrap">+ 신규 그룹</button>
       </div>
     </div>
   </header>
@@ -50,19 +51,21 @@
     )
 
     const ministryCode = (new URLSearchParams(location.search).get('ministry') || '').trim()
+    let isReadOnlySeason = false
 
     async function initHome() {
       if (!ministryCode) {
         location.replace('season.html')
         return
       }
-      const { data: ministry } = await sb.from('COMM_CODE').select('code_cd, code_nm')
-        .eq('code_group', 'ministry').eq('code_cd', ministryCode).maybeSingle()
-      if (!ministry) {
-        location.replace('season.html')
-        return
+      const access = await SeasonStatus.enforceSeasonAccess(sb, ministryCode)
+      if (!access || access.blocked) return
+
+      isReadOnlySeason = access.readOnly
+      if (isReadOnlySeason) {
+        document.getElementById('createGroupBtn').classList.add('hidden')
       }
-      const titleText = ministry.code_nm ? `✝ ${ministry.code_nm}` : `✝ 연세대학교회 성경통독`
+      const titleText = access.season.code_nm ? `✝ ${access.season.code_nm}` : `✝ 연세대학교회 성경통독`
       document.getElementById('siteTitle').textContent = titleText
       await Promise.all([loadGroups(), loadDailyVerse()])
     }
@@ -213,12 +216,13 @@
     }
 
     function openCreateGroup() {
+      if (isReadOnlySeason) return
       location.href = `group-edit.html?ministry=${encodeURIComponent(ministryCode)}&mode=create`
     }
 
     initHome()
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.11.261216.1711</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.12.261228.1120</footer>
 
 </body>
 </html>

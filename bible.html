@@ -102,6 +102,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <script src="season-status.js"></script>
 </head>
 <body class="bg-white min-h-screen">
 
@@ -236,6 +237,7 @@
     let prevPlan         = null
     let nextPlan         = null
     let fireworksTimer   = null
+    let isReadOnlySeason = false
 
     function applyFontSize(value) {
       const fontSizePct = Math.min(240, Math.max(100, Number(value) || 120))
@@ -285,12 +287,14 @@
 
       try {
         if (select) select.disabled = true
-        const { error } = await sb.from('users')
-          .update({ bible_ver_cd: bibleVerCd })
-          .eq('id', userId).eq('use_yn', 'Y')
-        if (error) throw error
+        if (!isReadOnlySeason) {
+          const { error } = await sb.from('users')
+            .update({ bible_ver_cd: bibleVerCd })
+            .eq('id', userId).eq('use_yn', 'Y')
+          if (error) throw error
+          showSaveIndicator()
+        }
 
-        showSaveIndicator()
         document.getElementById('content').innerHTML =
           '<p class="text-gray-400 text-center py-10">불러오는 중...</p>'
         await loadChapter()
@@ -314,7 +318,7 @@
 
     // ── 스크롤 감지 ──────────────────────────────────────────────────────
     function checkScroll() {
-      if (scrolledToBottom) return
+      if (isReadOnlySeason || scrolledToBottom) return
       if (window.scrollY + window.innerHeight >= document.body.scrollHeight - 60) {
         scrolledToBottom = true
         const chk = document.getElementById('completeChk')
@@ -411,7 +415,7 @@
     }
 
     async function toggleComplete(checked) {
-      if (!userId || !planId) return
+      if (isReadOnlySeason || !userId || !planId) return
       await sb.from('records').upsert(
         { user_id: userId, plan_id: planId, completed: checked, updated_at: new Date().toISOString() },
         { onConflict: 'user_id,plan_id' }
@@ -756,6 +760,17 @@
       if (!nickname || !book || !chapterNo) {
         location.replace(`index.html?group=${encodeURIComponent(groupCode)}&ministry=${encodeURIComponent(ministryCode)}`)
         return
+      }
+      const access = await SeasonStatus.enforceSeasonAccess(sb, ministryCode)
+      if (!access || access.blocked) return
+
+      isReadOnlySeason = access.readOnly
+      if (isReadOnlySeason) {
+        const chk = document.getElementById('completeChk')
+        chk.disabled = true
+        chk.title = '읽기 전용 시즌입니다'
+        chk.classList.remove('cursor-pointer')
+        chk.classList.add('opacity-50', 'cursor-not-allowed')
       }
       const valid = await validateGroup()
       if (!valid) return

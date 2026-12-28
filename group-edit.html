@@ -10,6 +10,7 @@
   <title>그룹 설정</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="season-status.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
 
@@ -122,6 +123,7 @@
     const groupCode    = (params.get('group') || '').trim()
     const ministryCode = (params.get('ministry') || '').trim()
     const isCreateMode = params.get('mode') === 'create' || (!groupCode && !!ministryCode)
+    let isReadOnlySeason = false
 
     async function resolveMinistryAndRedirect(targetGroupCode, searchParams) {
       if (!targetGroupCode) {
@@ -292,10 +294,10 @@
           location.replace('season.html')
           return
         }
-        const { data: ministry } = await sb.from('COMM_CODE').select('code_cd')
-          .eq('code_group', 'ministry').eq('code_cd', ministryCode).maybeSingle()
-        if (!ministry) {
-          location.replace('season.html')
+        const access = await SeasonStatus.enforceSeasonAccess(sb, ministryCode)
+        if (!access || access.blocked) return
+        if (access.readOnly) {
+          location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
           return
         }
         document.title = '신규 그룹 생성'
@@ -321,6 +323,16 @@
       if (!groupCode) {
         location.replace(`home.html?ministry=${encodeURIComponent(ministryCode)}`)
         return
+      }
+      const access = await SeasonStatus.enforceSeasonAccess(sb, ministryCode)
+      if (!access || access.blocked) return
+
+      isReadOnlySeason = access.readOnly
+      if (isReadOnlySeason) {
+        document.getElementById('inputGroup').disabled = true
+        document.getElementById('selectPlanSetCd').disabled = true
+        document.getElementById('saveBtn').classList.add('hidden')
+        document.getElementById('deleteSection').classList.add('hidden')
       }
       const grp = await loadGroupInfo()
       if (!grp) return
@@ -453,6 +465,7 @@
     }
 
     document.getElementById('saveBtn').onclick = async () => {
+      if (isReadOnlySeason) return
       const newGroupName = document.getElementById('inputGroup').value.trim()
       const newPlanSetCd = document.getElementById('selectPlanSetCd').value.trim()
       const saveBtn = document.getElementById('saveBtn')
@@ -607,6 +620,7 @@
     document.getElementById('deleteConfirmBtn').onclick = confirmDeleteGroup
 
     document.getElementById('deleteBtn').onclick = async () => {
+      if (isReadOnlySeason) return
       document.getElementById('errorMsg').classList.add('hidden')
 
       // 소속 활성 사용자 수 확인

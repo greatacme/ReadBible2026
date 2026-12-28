@@ -10,6 +10,7 @@
   <title>연세대학교회 성경통독 — 시즌 선택</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="season-status.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
 
@@ -70,7 +71,7 @@
 
     async function loadSeasons() {
       const { data: seasons, error } = await sb.from('COMM_CODE')
-        .select('code_cd, code_nm, description')
+        .select('code_cd, code_nm, description, status')
         .eq('code_group', 'ministry')
         .order('code_cd', { ascending: true })
 
@@ -103,10 +104,21 @@
         const textWrap = document.createElement('div')
         textWrap.className = 'min-w-0 flex-1'
 
+        const titleRow = document.createElement('div')
+        titleRow.className = 'flex items-center gap-2 min-w-0'
+
         const title = document.createElement('p')
         title.className = 'font-bold text-base truncate'
         title.textContent = s.code_nm || s.code_cd
-        textWrap.appendChild(title)
+        titleRow.appendChild(title)
+
+        const meta = SeasonStatus.getStatusMeta(s.status)
+        const badge = document.createElement('span')
+        badge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full border flex-shrink-0 ${meta.badgeClass}`
+        badge.textContent = meta.label
+        titleRow.appendChild(badge)
+
+        textWrap.appendChild(titleRow)
 
         if (s.description) {
           const desc = document.createElement('p')
@@ -179,7 +191,7 @@
       document.getElementById('adminPassword').focus()
     }
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.11.261216.1711</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.12.261228.1120</footer>
 
 </body>
 </html>
