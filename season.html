@@ -73,6 +73,7 @@
       const { data: seasons, error } = await sb.from('COMM_CODE')
         .select('code_cd, code_nm, description, status')
         .eq('code_group', 'ministry')
+        .eq('status', 'ACTIVE')
         .order('code_cd', { ascending: true })
 
       if (error) {
@@ -82,7 +83,7 @@
       }
 
       if (!seasons || seasons.length === 0) {
-        renderMessage('등록된 시즌이 없습니다')
+        renderMessage('진행 중인 시즌이 없습니다')
         return
       }
 
@@ -191,7 +192,7 @@
       document.getElementById('adminPassword').focus()
     }
   </script>
-  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.12.261228.1120</footer>
+  <footer class="fixed bottom-3 right-4 text-gray-400 text-xs">ver.4.13.261228.1130</footer>
 
 </body>
 </html>

@@ -6,6 +6,12 @@
 - yymmdd.HH24mi: 배포 일시 (KST, 24시간제)
 
 ---
+## ver.4.13.261228.1130
+- improve: 시즌·플랜 상태 관리 UI 정리 및 활성(`ACTIVE`) 항목 전용 선택 제한
+  - `admin.html`: 시즌 목록 카드의 즉시 상태 변경 드롭다운 제거(수정 화면 안에서만 변경하도록 정리), 플랜 관리에 상태(`ACTIVE`/`READONLY`/`CLOSED`) 배지 표시 및 신규 등록·정보 수정 시 상태 변경 기능 추가
+  - `group-edit.html`: 그룹 생성·설정 시 플랜 선택 목록에 `ACTIVE` 플랜만 할당 가능하도록 필터링(기존 그룹이 비활성 플랜을 사용 중이면 현재 플랜 유지 표시)
+  - `season.html`: 시즌 선택 화면에 `ACTIVE` 시즌만 표시·선택 가능하도록 제한
+
 ## ver.4.12.261228.1120
 - feat: 시즌 상태(`ACTIVE` / `READONLY` / `CLOSED`) 관리 및 과거 시즌 보호 기능 추가
   - `supabase_migration_season_status.sql`: `COMM_CODE.status` 컬럼(`ACTIVE`·`READONLY`·`CLOSED`, 기본값 `ACTIVE`) 및 비활성 시즌(`READONLY`/`CLOSED`)에 대한 `groups`·`users`·`records` DB 쓰기 차단 트리거 추가

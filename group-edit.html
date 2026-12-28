@@ -179,22 +179,37 @@
     async function loadPlanOptions(selectedCode) {
       const sel = document.getElementById('selectPlanSetCd')
       const { data } = await sb.from('COMM_CODE')
-        .select('code_cd, code_nm')
+        .select('code_cd, code_nm, status')
         .eq('code_group', 'plan')
         .order('code_cd')
-      const options = (data || []).map(r => ({
-        code: String(r.code_cd),
-        label: r.code_nm ? `${r.code_cd} - ${r.code_nm}` : String(r.code_cd)
-      }))
+
+      const allPlans = data || []
+      const options = allPlans
+        .filter(r => SeasonStatus.normalizeStatus(r.status) === 'ACTIVE')
+        .map(r => ({
+          code: String(r.code_cd),
+          label: r.code_nm ? `${r.code_cd} - ${r.code_nm}` : String(r.code_cd)
+        }))
+
       if (selectedCode && !options.some(o => o.code === selectedCode)) {
-        options.unshift({ code: selectedCode, label: selectedCode })
+        const current = allPlans.find(r => String(r.code_cd) === selectedCode)
+        const meta = current ? SeasonStatus.getStatusMeta(current.status) : null
+        const baseLabel = current?.code_nm ? `${current.code_cd} - ${current.code_nm}` : selectedCode
+        const suffix = meta && meta.status !== 'ACTIVE' ? ` (현재 · ${meta.label})` : ''
+        options.unshift({ code: selectedCode, label: `${baseLabel}${suffix}` })
       }
+
+      if (options.length === 0) {
+        sel.innerHTML = '<option value="">할당 가능한 진행중(ACTIVE) 플랜이 없습니다</option>'
+        return ''
+      }
+
       sel.innerHTML = options.map(o =>
         `<option value="${escapeHtml(o.code)}">${escapeHtml(o.label)}</option>`
       ).join('')
       if (selectedCode) {
         sel.value = selectedCode
-      } else if (options.length > 0) {
+      } else {
         sel.value = options[0].code
       }
       return sel.value
