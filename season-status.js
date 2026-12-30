@@ -74,35 +74,8 @@
       )
   }
 
-  function buildSeasonHomeUrl(codeCd) {
-    const query = `home.html?ministry=${encodeURIComponent(codeCd)}`
-    if (location.hostname === 'greatacme.github.io' && /^\/ReadBible2026(\/|$)/i.test(location.pathname)) {
-      return `https://greatacme.github.io/ReadBible/${query}`
-    }
-    return query
-  }
-
-  function buildActiveSeasonButtonsHtml(activeSeasons, buttonClass) {
-    if (!activeSeasons || activeSeasons.length === 0) return ''
-    return activeSeasons.map(s => `
-      <a href="${buildSeasonHomeUrl(s.code_cd)}"
-         class="${buttonClass}">
-        <span class="min-w-0 flex-1 text-left">
-          <span class="block font-bold truncate">${escapeHtml(s.code_nm || s.code_cd)}</span>
-          ${s.description ? `<span class="block text-xs opacity-80 mt-0.5 truncate">${escapeHtml(s.description)}</span>` : ''}
-        </span>
-        <span class="flex-shrink-0 font-semibold">→</span>
-      </a>
-    `).join('')
-  }
-
   async function renderClosedPage(sb, season) {
-    const activeSeasons = await fetchActiveSeasons(sb, season.code_cd)
     const seasonName = season.code_nm || season.code_cd
-    const activeBtnsHtml = buildActiveSeasonButtonsHtml(
-      activeSeasons,
-      'w-full flex items-center justify-between gap-3 bg-blue-700 hover:bg-blue-800 text-white px-4 py-3 rounded-xl text-sm shadow-sm transition'
-    )
 
     document.title = `${seasonName} — 시즌 마감`
     document.body.className = 'bg-slate-100 min-h-screen'
@@ -120,20 +93,17 @@
               <strong>${escapeHtml(seasonName)}</strong> 시즌이 종료되어<br/>
               기존 링크로의 접속이 마감되었습니다.
             </p>
-            <p class="text-xs text-gray-500 leading-relaxed pt-1">
-              휴대폰 바탕화면 바로가기를 사용 중이시라면<br/>
-              기존 바로가기를 삭제한 뒤 새 시즌 링크로 다시 추가해 주세요.
+          </div>
+          <div class="bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-900 leading-relaxed space-y-1.5">
+            <p class="font-semibold">새 시즌 링크로 접속해 주세요</p>
+            <p class="text-xs text-blue-800">
+              새 시즌에 참여하시려면 안내받으신 <strong>새 시즌 링크</strong>로 접속해 주세요.
             </p>
           </div>
-          ${activeBtnsHtml
-            ? `<div class="pt-2 space-y-2.5 text-left">
-                 <p class="text-xs font-semibold text-gray-500 text-center">진행 중인 새 시즌으로 이동</p>
-                 ${activeBtnsHtml}
-               </div>`
-            : `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-gray-500">
-                 새 시즌 링크가 곧 안내될 예정입니다.
-               </div>`
-          }
+          <p class="text-xs text-gray-500 leading-relaxed">
+            휴대폰 바탕화면 바로가기를 사용 중이시라면<br/>
+            기존 바로가기를 삭제한 뒤 새 시즌 링크로 다시 추가해 주세요.
+          </p>
         </div>
       </main>
     `
@@ -153,10 +123,6 @@
     if (existing) existing.remove()
 
     const seasonName = season.code_nm || season.code_cd
-    const activeBtnsHtml = buildActiveSeasonButtonsHtml(
-      activeSeasons,
-      'w-full flex items-center justify-between gap-3 bg-blue-700 hover:bg-blue-800 text-white px-4 py-2.5 rounded-xl text-sm shadow-sm transition'
-    )
 
     const modal = document.createElement('div')
     modal.id = 'seasonReadOnlyModal'
@@ -171,15 +137,8 @@
           <p><strong>${escapeHtml(seasonName)}</strong> 시즌은 현재 <strong>읽기 전용</strong> 상태입니다.</p>
           <p>• 기존 통독 기록 조회와 성경 본문 읽기는 가능합니다.</p>
           <p>• 새로운 읽기 체크, 신규 등록, 그룹/개인 설정 변경은 제한됩니다.</p>
-          <p>• 완전 마감 이후에는 기존 링크 접속이 종료되니 새 시즌으로 이동해 주세요.</p>
+          <p>• 완전 마감 이후에는 기존 링크 접속이 종료되니 새 시즌 링크를 안내받아 접속해 주세요.</p>
         </div>
-        ${activeBtnsHtml
-          ? `<div class="space-y-2">
-               <p class="text-xs font-semibold text-gray-500 text-center">진행 중인 새 시즌</p>
-               ${activeBtnsHtml}
-             </div>`
-          : ''
-        }
         <button id="seasonReadOnlyConfirmBtn" type="button"
           class="w-full border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 font-semibold py-2.5 rounded-xl text-sm transition">
           확인 (기록 조회 계속하기)
